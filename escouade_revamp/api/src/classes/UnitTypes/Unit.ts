@@ -83,7 +83,9 @@ export abstract class Unit {
         let maxDistance = -1;
 
         for (const unit of units) {
-            if (unit.type === type && unit !== this) {
+            // Comme `getClosestUnit` : on ne cible que les unités vivantes et
+            // présentes sur le plateau (pas les remplacées ni les mortes).
+            if (unit.type === type && unit !== this && !unit.isReplaced && !unit.isDead()) {
                 const distance = Math.max(
                     Math.abs(unit.position.row - this.position.row),
                     Math.abs(unit.position.col - this.position.col)
