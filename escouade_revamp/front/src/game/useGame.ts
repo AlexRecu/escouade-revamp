@@ -372,10 +372,24 @@ export function useGame(token: string | null, confirmCombatEnd = false): UseGame
     onCombatState((s) => {
       setCombat(s);
       if (s.result !== 'ongoing') {
-        if (confirmEndRef.current) {
+        // La relecture (butin/XP/XP) n'a de sens que pour une **victoire**.
+        // Défaite / fuite : pas de butin à relire → on ne capture PAS les
+        // logs d'exploration suivants (sinon « Rencontre », … seraient
+        // stylés comme du butin en haut du journal, comme pour une victoire).
+        if (s.result === 'victory' && confirmEndRef.current) {
           setCombatEndPending(true);
+          // Synchronisation **immédiate** du ref miroir : la réponse du serveur
+          // (exploration:state) arrive avant le re-rendu React. Sans ça,
+          // onExplorationState lit combatEndPendingRef.current = false et fait
+          // setCombat(null) → on quitte l'écran de relecture, et la popup de
+          // choix de stat est masquée par !combatEndPending (race condition).
+          combatEndPendingRef.current = true;
           setCombatEndLogs([]);
           exitedDeferredRef.current = false;
+        } else {
+          setCombatEndPending(false);
+          combatEndPendingRef.current = false;
+          setCombatEndLogs([]);
         }
         combatEnd();
       } else if (!combatEndPendingRef.current) {
@@ -491,6 +505,7 @@ export function useGame(token: string | null, confirmCombatEnd = false): UseGame
       // Quitte l'écran de relecture → exploration (le butin/XP est déjà
       // appliqué par combatEnd, appelé à la détection de la fin du combat).
       setCombatEndPending(false);
+      combatEndPendingRef.current = false;
       setCombatEndLogs([]);
       setCombat(null);
       // Si la sortie de donjon avait été différée, on la déclenche maintenant.
