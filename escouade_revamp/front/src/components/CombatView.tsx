@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CombatState, CombatUnit } from '../types/game';
 import { classTokenUrl, monsterTokenUrl, DEFAULT_TOKEN_URL, defeatedTokenStyle, eonDemonTokenStyle } from '../utils/tokens';
 import { skillRangeLabel } from '../utils/weapons';
+import { consumableIconKey } from '../utils/consumables';
 import { tileFor, type BiomeKey } from '../game/tileArt';
+import Icon from './Icon';
 import CollapsibleLog from './CollapsibleLog';
 
 type Props = {
@@ -198,16 +200,38 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     return () => clearTimeout(t);
   }, [combat.lastAction]);
 
-  // Icône d'un statut (pour l'affichage sur le token).
-  const statusIcon = (name: string): string => {
+  // Icône d'un statut (pour l'affichage sur le token) : clé d'icône pixel-art.
+  const statusIcon = (name: string): { k: string; emoji: string } => {
     const n = name.toLowerCase();
-    if (n.includes('bouclier') || n.includes('impénétrable') || n.includes('garde')) return '🛡️';
-    if (n.includes('poison') || n.includes('empoison')) return '☠️';
-    if (n.includes('brûlure') || n.includes('brûl') || n.includes('feu')) return '🔥';
-    if (n.includes('gel') || n.includes('glace') || n.includes('froid')) return '❄️';
-    if (n.includes('paralys') || n.includes('étourdi') || n.includes('endormi')) return '💫';
-    if (n.includes('soin') || n.includes('régén')) return '✨';
-    return '•';
+    if (n.includes('étourdi') || n.includes('stun')) return { k: 'stun', emoji: '💫' };
+    if (n.includes('endormi') || n.includes('sleep')) return { k: 'sleep', emoji: '😴' };
+    if (n.includes('confus')) return { k: 'confusion', emoji: '💫' };
+    if (n.includes('dissipation')) return { k: 'dispel', emoji: '🌀' };
+    if (n.includes('grâce') || n.includes('grace') || n.includes('soin') || n.includes('régén')) return { k: 'heal', emoji: '✨' };
+    if (n.includes('mort') || n.includes('death')) return { k: 'death', emoji: '💀' };
+    if (n.includes('torture')) return { k: 'torture', emoji: '⛓️' };
+    if (n.includes('mute') || n.includes('silenc')) return { k: 'mute', emoji: '🤫' };
+    if (n.includes('aveugl') || n.includes('blind')) return { k: 'blind', emoji: '🙈' };
+    if (n.includes('provoc')) return { k: 'provoke', emoji: '❗' };
+    if (n.includes('saign') || n.includes('bleed')) return { k: 'bleed', emoji: '🩸' };
+    if (n.includes('rage') || n.includes('fureur') && !n.includes('feu')) return { k: 'rage', emoji: '😡' };
+    if (n.includes('esuna') || n.includes('purif')) return { k: 'esuna', emoji: '🧹' };
+    if (n.includes('clone') || n.includes('bunshin')) return { k: 'clone', emoji: '👥' };
+    if (n.includes('crit++')) return { k: 'critPlus', emoji: '🎲' };
+    if (n.includes('crit')) return { k: 'crit', emoji: '🎯' };
+    if (n.includes('immunité') || n.includes('immunite')) return { k: 'magicImmune', emoji: '🛡️' };
+    if (n.includes('exalt')) return { k: 'exalt', emoji: '⭐' };
+    if (n.includes('bouclier') || n.includes('impénétrable') || n.includes('garde')) return { k: 'shield', emoji: '🛡️' };
+    if (n.includes('poison') || n.includes('empoison')) return { k: 'poison', emoji: '☠️' };
+    if (n.includes('brûlure') || n.includes('brûl') || n.includes('feu') || n.includes('fureur')) return { k: 'fire', emoji: '🔥' };
+    if (n.includes('gel') || n.includes('glace') || n.includes('froid')) return { k: 'ice', emoji: '❄️' };
+    if (n.includes('célérité') || n.includes('celerite')) return { k: 'lightning', emoji: '⚡' };
+    if (n.includes('fossile')) return { k: 'earth', emoji: '🪨' };
+    if (n.includes('argent')) return { k: 'gold', emoji: '💰' };
+    if (n.includes('no roll')) return { k: 'bow', emoji: '🏹' };
+    if (n.includes('renvoi')) return { k: 'flee', emoji: '💨' };
+    if (n.includes('foi')) return { k: 'holy', emoji: '✨' };
+    return { k: '', emoji: '•' };
   };
 
   // Cases de déplacement valides : toutes les cases à **Chebyshev ≤ moveRange**
@@ -297,14 +321,14 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     return { from, to, key: actionFx.actorId + actionFx.targetIds.join(',') };
   }, [actionFx, units, gridSize]);
 
-  // Icône de la dernière action (potion / sort / compétence / attaque).
-  const actionIcon = (kind: string): string => {
+  // Icône de la dernière action (potion / sort / compétence / attaque) : clé d'icône pixel-art.
+  const actionIcon = (kind: string): { k: string; emoji: string } => {
     switch (kind) {
-      case 'item': return '🧪';
-      case 'spell': return '✨';
-      case 'skill': return '⚡';
-      case 'combo': return '🌀';
-      default: return '⚔️';
+      case 'item': return { k: 'potion', emoji: '🧪' };
+      case 'spell': return { k: 'spell', emoji: '✨' };
+      case 'skill': return { k: 'skill', emoji: '⚡' };
+      case 'combo': return { k: 'combo', emoji: '🌀' };
+      default: return { k: 'attack', emoji: '⚔️' };
     }
   };
 
@@ -423,7 +447,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
             disabled={!actions.canMove}
             onClick={() => { setMobileMenuOpen(false); setMode(mode === 'move' ? 'idle' : 'move'); setPendingAction(null); setSubmenu('none'); }}
           >
-            🚶 Déplacer
+            <Icon k="move" size={16} /> Déplacer
           </button>
           {currentUnit.isEon ? (
             <>
@@ -432,10 +456,10 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                 disabled={actions.eonSkills.length === 0}
                 onClick={() => toggleSubmenu('eon')}
               >
-                🌀 Eon
+                <Icon k="eon" size={16} /> Eon
               </button>
               <button className="action-cat action-flee" onClick={onFlee}>
-                🏃 Fuir
+                <Icon k="flee" size={16} /> Fuir
               </button>
             </>
           ) : (
@@ -445,28 +469,30 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                 disabled={!actions.canAct || actions.attack.validTargets.length === 0}
                 onClick={() => { setSubmenu('none'); launchAction('attack', undefined, undefined, actions.attack.validTargets); }}
               >
-                ⚔️ Attaquer
+                <Icon k="attack" size={16} /> Attaquer
               </button>
               <button
                 className={`action-cat ${submenu === 'items' ? 'active' : ''}`}
                 disabled={!actions.canAct || actions.items.length === 0}
                 onClick={() => toggleSubmenu('items')}
               >
-                🎒 Objets
+                <Icon k="bag" size={16} /> Objets
               </button>
               <button
                 className={`action-cat ${submenu === 'skills' ? 'active' : ''}`}
                 disabled={!actions.canAct || actions.skills.length === 0}
                 onClick={() => toggleSubmenu('skills')}
               >
-                {isSamurai ? '🌀 Combo' : '✨ Compétences'}
+                {isSamurai
+                  ? <><Icon k="combo" size={16} /> Combo</>
+                  : <><Icon k="skill" size={16} /> Compétences</>}
               </button>
               <button
                 className={`action-cat ${submenu === 'spells' ? 'active' : ''}`}
                 disabled={!actions.canAct || actions.spells.length === 0}
                 onClick={() => toggleSubmenu('spells')}
               >
-                🔮 Sorts
+                <Icon k="spell" size={16} /> Sorts
               </button>
               {actions.canSummonEon && (
                 <button
@@ -474,11 +500,11 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                   disabled={!actions.canAct}
                   onClick={() => toggleSubmenu('summon')}
                 >
-                  ✨ Invoquer
+                  <Icon k="summon" size={16} /> Invoquer
                 </button>
               )}
               <button className="action-cat action-flee" onClick={onFlee}>
-                🏃 Fuir
+                <Icon k="flee" size={16} /> Fuir
               </button>
             </>
           )}
@@ -499,7 +525,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                   disabled={g.validTargets.length === 0}
                   onClick={() => launchAction('item', g.id, { item: { id: g.id, name: g.name } }, g.validTargets)}
                 >
-                  🧪 {g.name}
+                  <Icon k={consumableIconKey(g.name) ?? 'potion'} size={16} /> {g.name}
                   {g.count > 1 && <span className="bag-count"> ×{g.count}</span>}
                 </button>
               ))}
@@ -629,7 +655,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                     onAct(currentUnit.id, 'summonEon', null, { eon: { name } });
                   }}
                 >
-                  ✨ {name}
+                  <Icon k="summon" size={16} /> {name}
                 </button>
               ))}
             </div>
@@ -657,7 +683,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
   return (
     <div className={`combat-view${isOver ? ' combat-over' : ''}`}>
       <div className="combat-header">
-        <h2 className="combat-title">⚔️ Combat</h2>
+        <h2 className="combat-title"><Icon k="attack" size={18} /> Combat</h2>
         <p className="combat-meta">
           Tour <b>{turn}</b>
           {currentUnit && !isOver && (
@@ -665,7 +691,11 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
           )}
           {isOver && (
             <span className={`combat-result combat-result-${result}`}>
-              {result === 'victory' ? ' · 🏆 Victoire !' : result === 'defeat' ? ' · 💀 Défaite…' : ' · 💨 Fuite !'}
+              {result === 'victory'
+                ? <> · <Icon k="victory" size={16} /> Victoire !</>
+                : result === 'defeat'
+                ? <> · <Icon k="defeat" size={16} /> Défaite…</>
+                : <> · <Icon k="fleeResult" size={16} /> Fuite !</>}
             </span>
           )}
         </p>
@@ -813,7 +843,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                             className={`unit-action-badge fx-action-${actionFx.kind}`}
                             title={actionFx.name ?? actionFx.kind}
                           >
-                            {actionIcon(actionFx.kind)}
+                            {(() => { const ic = actionIcon(actionFx.kind); return ic.k ? <Icon k={ic.k} size={16} fallback={ic.emoji} /> : ic.emoji; })()}
                           </span>
                         )}
                         {/* Animation bouclier : gros 🛡️ quand la protection se déclenche. */}
@@ -859,7 +889,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                                 className={`status-icon ${fx.includes(`fx-status-${s.name.toLowerCase().replace(/[^a-z0-9]/g, '')}`) ? 'fx-status-new' : ''}`}
                                 title={s.name}
                               >
-                                {statusIcon(s.name)}
+                                {(() => { const ic = statusIcon(s.name); return ic.k ? <Icon k={ic.k} size={16} fallback={ic.emoji} /> : ic.emoji; })()}
                               </span>
                             ))}
                           </span>
@@ -904,7 +934,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
               onClick={() => setMobileMenuOpen(true)}
               aria-haspopup="dialog"
             >
-              ⚔️ Actions — {currentUnit.name}
+              <Icon k="attack" size={16} /> Actions — {currentUnit.name}
             </button>
           )}
           {/* action-mode = le menu d'actions est affiché (masqué sur mobile,
@@ -927,9 +957,11 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
             ) : isOver && combatEndPending ? (
               <div className="combat-end-review">
                 <p className="combat-over-msg">
-                  {result === 'victory' ? "🏆 Victoire !"
-                    : result === 'defeat' ? "💀 Défaite…"
-                    : "💨 Fuite !"}
+                  {result === 'victory'
+                    ? <><Icon k="victory" size={16} /> Victoire !</>
+                    : result === 'defeat'
+                    ? <><Icon k="defeat" size={16} /> Défaite…</>
+                    : <><Icon k="fleeResult" size={16} /> Fuite !</>}
                 </p>
                 <p className="combat-end-hint">
                   Relisez le narrateur (dernière attaque, butin, XP, montée de
@@ -941,9 +973,11 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
               </div>
             ) : isOver ? (
               <p className="combat-over-msg">
-                {result === 'victory' ? "🏆 Victoire ! Le butin est en train d'être distribué…"
-                  : result === 'defeat' ? "💀 Défaite… L'équipe est ramenée à l'entrée."
-                  : "💨 L'équipe s'est échappée."}
+                {result === 'victory'
+                  ? <><Icon k="victory" size={16} /> Victoire ! Le butin est en train d'être distribué…</>
+                  : result === 'defeat'
+                  ? <><Icon k="defeat" size={16} /> Défaite… L'équipe est ramenée à l'entrée.</>
+                  : <><Icon k="fleeResult" size={16} /> L'équipe s'est échappée.</>}
               </p>
             ) : currentUnit && actions ? (
               renderActionMenu()
@@ -958,7 +992,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
               dans le repliable 📜). */}
           {currentUnit && actions && !placement && !isOver && (
             <button className="action-endturn combat-endturn-persistent" onClick={() => onEndTurn(currentUnit.id)}>
-              ⏭️ Fin de tour
+              <Icon k="endTurn" size={16} /> Fin de tour
             </button>
           )}
 
