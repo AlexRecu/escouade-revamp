@@ -241,7 +241,7 @@ interface CombatSession {
   /** Montées de niveau **reportées** (stat à choisir par le joueur) — remplies
    *  par `applyEnd` en cas de victoire avec montée, consommées par
    *  `submitStatChoices`. Une entrée = une montée = un +1 stat à choisir. */
-  pendingLevelUps?: { characterId: string; name: string; level: number }[];
+  pendingLevelUps?: PendingLevelUpView[];
 }
 
 /** Montée de niveau reportée, vue pour le front (écran de choix de stat). */
@@ -249,6 +249,10 @@ export interface PendingLevelUpView {
   characterId: string;
   name: string;
   level: number;
+  /** Compétences débloquées par cette montée (diff avant/après `jobLevel`). */
+  newSkills?: string[];
+  /** Sorts débloqués par cette montée (diff avant/après `jobLevel`). */
+  newSpells?: string[];
 }
 
 /**
@@ -640,6 +644,15 @@ export class CombatSessionService {
       ) as Monster[];
       logs.push("🏆 Victoire !");
       if (defeated.length > 0) {
+        // Compétences/sorts disponibles **avant** la montée de niveau : on en
+        // fait la différence après pour détecter ce que le personnage a appris
+        // (affiché dans l'écran de choix de stat).
+        const skillsBefore = new Map(
+          survivors.map((c) => [c.id, new Set(c.job.getAvailableAbilities().map((s) => s.name))])
+        );
+        const spellsBefore = new Map(
+          survivors.map((c) => [c.id, new Set(c.job.getAvailableSpells())])
+        );
         const loot = LootEngine.distributeLoot(survivors, defeated, () => "strength", "easy", true);
         logs.push(...loot.logs);
         // L'or gagné est d'abord sur les personnages : on le migre dans le pot
@@ -653,11 +666,20 @@ export class CombatSessionService {
         // Montées reportées (stat = null) → à choisir par le joueur.
         const pending = loot.levelUps.filter((lu) => lu.stat === null);
         if (pending.length > 0) {
-          pendingLevelUps = pending.map((lu) => ({
-            characterId: lu.character.id,
-            name: lu.character.name,
-            level: lu.character.characterLevel,
-          }));
+          pendingLevelUps = pending.map((lu) => {
+            const c = lu.character;
+            const beforeSkills = skillsBefore.get(c.id) ?? new Set<string>();
+            const beforeSpells = spellsBefore.get(c.id) ?? new Set<string>();
+            const newSkills = c.job.getAvailableAbilities().map((s) => s.name).filter((n) => !beforeSkills.has(n));
+            const newSpells = c.job.getAvailableSpells().filter((n) => !beforeSpells.has(n));
+            return {
+              characterId: c.id,
+              name: c.name,
+              level: c.characterLevel,
+              ...(newSkills.length > 0 ? { newSkills } : {}),
+              ...(newSpells.length > 0 ? { newSpells } : {}),
+            };
+          });
           // On **conserve** la session : `submitStatChoices` appliquera les
           // stats choisies. (Le front a un délai de sécurité : sans réponse,
           // les stats sont appliquées par défaut.)

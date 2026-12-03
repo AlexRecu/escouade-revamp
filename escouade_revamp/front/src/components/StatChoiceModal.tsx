@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { Statistics, PartyMember } from '../types/game';
+import type { PendingLevelUp } from '../api/socket';
+import Icon from './Icon';
 
 type Props = {
   /** Montées de niveau reportées (une entrée = un +1 stat à choisir). */
-  levelUps: { characterId: string; name: string; level: number }[];
+  levelUps: PendingLevelUp[];
   /** Membres fusionnés (stats/PV/MP à jour) pour afficher les valeurs courantes. */
   members: PartyMember[];
   /** Soumet les stats choisies (une par montée). */
@@ -79,16 +81,34 @@ export default function StatChoiceModal({ levelUps, members, onSubmit }: Props) 
               {member && (
                 <div className="stat-choice-vitals">
                   <span className="stat-choice-vital">
-                    ❤️ PV : {member.maxHp}
+                    <Icon k="hp" size={14} /> PV : {member.maxHp}
                     {previewHp != null && (
                       <em className="stat-choice-impact"> → {previewHp}</em>
                     )}
                   </span>
                   <span className="stat-choice-vital">
-                    💧 PM : {member.maxMp}
+                    <Icon k="mp" size={14} /> PM : {member.maxMp}
                     {previewMp != null && (
                       <em className="stat-choice-impact"> → {previewMp}</em>
                     )}
+                  </span>
+                </div>
+              )}
+
+              {/* Nouvelles capacités débloquées par cette montée (compétences
+                  et/ou sorts) : le joueur sait ce qu'il a appris. */}
+              {(lu.newSkills?.length || lu.newSpells?.length) && (
+                <div className="stat-choice-learned">
+                  <span className="stat-choice-learned-label">
+                    <Icon k="skill" size={14} /> Nouvelle capacité :
+                  </span>
+                  <span className="stat-choice-learned-list">
+                    {lu.newSkills?.map((n) => (
+                      <span key={n} className="stat-choice-learned-item">{n}</span>
+                    ))}
+                    {lu.newSpells?.map((n) => (
+                      <span key={n} className="stat-choice-learned-item spell">{n}</span>
+                    ))}
                   </span>
                 </div>
               )}

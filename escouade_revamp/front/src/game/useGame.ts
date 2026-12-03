@@ -67,6 +67,7 @@ import {
   onPartyRenamed,
   onPartyLeft,
   onGameOver,
+  type PendingLevelUp,
 } from '../api/socket';
 
 export type GameActions = {
@@ -172,7 +173,7 @@ export type UseGame = {
   combatEndLogs: string[];
   /** Montées de niveau reportées (stat à choisir) — non vide = afficher
    *  l'écran de choix de stat. */
-  pendingLevelUps: { characterId: string; name: string; level: number }[];
+  pendingLevelUps: PendingLevelUp[];
   /** Récap de **game over** (mode difficile) — non null = afficher l'écran. */
   gameOver: GameOverRecap | null;
   /** Ferme l'écran de game over (retour au lobby). */
@@ -213,7 +214,7 @@ export function useGame(token: string | null, confirmCombatEnd = false): UseGame
   // Résultat de pêche en cours (Lac de Qual-Chen) : le front anime la phase
   // de pêche puis révèle le résultat à la seconde `atSecond`.
   const [fishResult, setFishResult] = useState<FishResult | null>(null);
-  const [pendingLevelUps, setPendingLevelUps] = useState<{ characterId: string; name: string; level: number }[]>([]);
+  const [pendingLevelUps, setPendingLevelUps] = useState<PendingLevelUp[]>([]);
   const [gameOver, setGameOver] = useState<GameOverRecap | null>(null);
   // Refs miroir (lues par les handlers socket, qui sont dans une closure aux
   // deps [pushLogs, pushToast, token] — on évite de resouscrire le socket à

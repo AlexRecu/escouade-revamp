@@ -168,10 +168,21 @@ export function onExplorationExited(cb: () => void): void {
   socket?.on('exploration:exited', () => cb());
 }
 
+/** Montée de niveau reportée (stat à choisir) + compétences/sorts appris. */
+export type PendingLevelUp = {
+  characterId: string;
+  name: string;
+  level: number;
+  /** Compétences débloquées par cette montée (diff avant/après). */
+  newSkills?: string[];
+  /** Sorts débloqués par cette montée (diff avant/après). */
+  newSpells?: string[];
+};
+
 /** Émis après une victoire avec montée de niveau : les montées reportées
  *  (stat à choisir par le joueur) pour l'écran de choix. */
-export function onExplorationLevelUps(cb: (levelUps: { characterId: string; name: string; level: number }[]) => void): void {
-  socket?.on('exploration:levelUps', ({ levelUps }: { levelUps: { characterId: string; name: string; level: number }[] }) => cb(levelUps));
+export function onExplorationLevelUps(cb: (levelUps: PendingLevelUp[]) => void): void {
+  socket?.on('exploration:levelUps', ({ levelUps }: { levelUps: PendingLevelUp[] }) => cb(levelUps));
 }
 
 /** Résultat d'une pêche (Lac de Qual-Chen) : le front anime la phase de pêche

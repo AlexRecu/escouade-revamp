@@ -2930,6 +2930,40 @@ button:disabled {
   font-weight: 600;
   color: var(--building-quest);
 }
+/* Nouvelles capacités débloquées par la montée (compétences / sorts). */
+.stat-choice-learned {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  background: rgba(201, 162, 39, 0.12);
+  border: 1px solid rgba(201, 162, 39, 0.4);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.stat-choice-learned-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.stat-choice-learned-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stat-choice-learned-item {
+  padding: 2px 8px;
+  background: var(--bg-panel-2, rgba(255, 255, 255, 0.06));
+  border-radius: 6px;
+  font-weight: 600;
+}
+.stat-choice-learned-item.spell {
+  color: var(--accent-2, #7c5cff);
+}
 .stat-choice-submit {
   display: block;
   width: 100%;
