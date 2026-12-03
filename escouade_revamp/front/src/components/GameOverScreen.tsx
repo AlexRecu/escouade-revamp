@@ -1,5 +1,6 @@
 import type { GameOverRecap } from '../types/game';
 import { defeatedTokenStyle, eonDemonTokenStyle, monsterTokenUrl } from '../utils/tokens';
+import Icon from './Icon';
 
 type Props = {
   recap: GameOverRecap;
@@ -22,7 +23,7 @@ export default function GameOverScreen({ recap, onDismiss }: Props) {
     <div className="gameover-overlay">
       <div className="gameover-modal">
         <h2 className="gameover-title">
-          {recap.mode === 'hard' ? '💀 Game over' : '💀 Vous avez péri'}
+          <Icon k="defeat" size={22} /> {recap.mode === 'hard' ? 'Game over' : 'Vous avez péri'}
         </h2>
         <p className="gameover-sub">
           {recap.mode === 'hard'

@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import type { PartyMember, Statistics, BagItem } from '../types/game';
 import type { GameActions } from '../game/useGame';
 import { classTokenUrl, tokenUrl, defeatedTokenStyle } from '../utils/tokens';
-import { weaponEmoji, weaponLabel, weaponStatLabel, weaponRangeLabel, skillRangeLabel } from '../utils/weapons';
+import { weaponIconKey, weaponLabel, weaponStatLabel, weaponRangeLabel, skillRangeLabel } from '../utils/weapons';
+import { consumableIconKey } from '../utils/consumables';
 import MonstronomiconView from './MonstronomiconView';
 import SkillDemo from './SkillDemo';
+import Icon from './Icon';
 
 type Props = {
   /** Membre à afficher (null = modal fermé). */
@@ -171,10 +173,10 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
         {/* Barre d'onglets du menu (esthétique console/JRPG). */}
         <div className="char-detail-tabs" role="tablist">
           <button role="tab" aria-selected={mainTab === 'stats'} className={mainTab === 'stats' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('stats')}>📊 Stats</button>
-          <button role="tab" aria-selected={mainTab === 'skills'} className={mainTab === 'skills' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('skills')}>✨ Compétences</button>
-          <button role="tab" aria-selected={mainTab === 'spells'} className={mainTab === 'spells' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('spells')}>🔮 Sorts</button>
-          <button role="tab" aria-selected={mainTab === 'equip'} className={mainTab === 'equip' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('equip')}>🗡️ Équipement</button>
-          <button role="tab" aria-selected={mainTab === 'bag'} className={mainTab === 'bag' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('bag')}>🎒 Sac</button>
+          <button role="tab" aria-selected={mainTab === 'skills'} className={mainTab === 'skills' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('skills')}><Icon k="skill" size={14} /> Compétences</button>
+          <button role="tab" aria-selected={mainTab === 'spells'} className={mainTab === 'spells' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('spells')}><Icon k="spell" size={14} /> Sorts</button>
+          <button role="tab" aria-selected={mainTab === 'equip'} className={mainTab === 'equip' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('equip')}><Icon k="sword" size={14} /> Équipement</button>
+          <button role="tab" aria-selected={mainTab === 'bag'} className={mainTab === 'bag' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('bag')}><Icon k="bag" size={14} /> Sac</button>
         </div>
 
         <div className="char-detail-body">
@@ -182,7 +184,7 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
           {mainTab === 'stats' && (
           <>
           <section className="char-detail-section">
-            <h4>⭐ Expérience</h4>
+            <h4><Icon k="xp" size={16} /> Expérience</h4>
             <div className="char-detail-xp">
               <div className="char-detail-xp-row">
                 <span className="char-detail-xp-label">XP cumulée</span>
@@ -239,7 +241,7 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
           {mainTab === 'skills' && (
           <section className="char-detail-section">
             <h4>
-              ✨ Compétences
+              <Icon k="skill" size={16} /> Compétences
               {isBlueMage && member.learnSlots && (
                 <span
                   className={`char-detail-slots ${member.learnSlots.learned >= member.learnSlots.slots ? 'char-detail-slots-full' : ''}`}
@@ -290,7 +292,7 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
           {/* Onglet Sorts */}
           {mainTab === 'spells' && (
           <section className="char-detail-section">
-            <h4>🔮 Sorts</h4>
+            <h4><Icon k="spell" size={16} /> Sorts</h4>
             {member.spells && member.spells.length > 0 ? (
               <ul className="char-detail-list">
                 {member.spells.map((s) => {
@@ -404,12 +406,12 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
           {mainTab === 'equip' && (
           <>
           <section className="char-detail-section">
-            <h4>🛡️ Armes équipables</h4>
+            <h4><Icon k="sword" size={16} /> Armes équipables</h4>
             {member.equippableWeapons && member.equippableWeapons.length > 0 ? (
               <div className="char-detail-equipable">
                 {member.equippableWeapons.map((wt) => (
                   <span key={wt} className="char-detail-equipable-chip">
-                    {weaponEmoji(wt)} {weaponLabel(wt)}
+                    <Icon k={weaponIconKey(wt)} size={16} /> {weaponLabel(wt)}
                   </span>
                 ))}
               </div>
@@ -420,13 +422,13 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
 
           {/* Équipement (armes équipées, avec attaque et statut) */}
           <section className="char-detail-section">
-            <h4>🗡️ Équipement</h4>
+            <h4><Icon k="sword" size={16} /> Équipement</h4>
             <div className="char-detail-equip">
               <div className="char-detail-equip-row">
                 <span className="char-detail-equip-label">Main droite</span>
                 {member.rightHand ? (
                   <span className="char-detail-weapon">
-                    <span className="shop-weapon-emoji">{weaponEmoji(member.rightHand.weaponType)}</span>
+                    <span className="shop-weapon-emoji"><Icon k={weaponIconKey(member.rightHand.weaponType)} size={18} /></span>
                     {member.rightHand.name}
                     {weaponStatLabel(member.rightHand) ? (
                       <span className="char-detail-atq">{weaponStatLabel(member.rightHand)}</span>
@@ -446,7 +448,7 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
                 <span className="char-detail-equip-label">Main gauche</span>
                 {member.leftHand ? (
                   <span className="char-detail-weapon">
-                    <span className="shop-weapon-emoji">{weaponEmoji(member.leftHand.weaponType)}</span>
+                    <span className="shop-weapon-emoji"><Icon k={weaponIconKey(member.leftHand.weaponType)} size={18} /></span>
                     {member.leftHand.name}
                     {weaponStatLabel(member.leftHand) ? (
                       <span className="char-detail-atq">{weaponStatLabel(member.leftHand)}</span>
@@ -470,7 +472,7 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
           {/* Onglet Sac */}
           {mainTab === 'bag' && (
           <section className="char-detail-section">
-            <h4>🎒 Sac commun</h4>
+            <h4><Icon k="bag" size={16} /> Sac commun</h4>
             <div className="char-detail-bag-tabs">
               <button
                 className={bagTab === 'consumable' ? 'char-detail-bag-tab active' : 'char-detail-bag-tab'}
@@ -495,9 +497,12 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
             {bagTab === 'consumable' ? (
               consumableGroups.length > 0 ? (
                 <ul className="char-detail-list">
-                  {consumableGroups.map((g) => (
+                  {consumableGroups.map((g) => {
+                    const cIcon = consumableIconKey(g.name);
+                    return (
                     <li key={g.name} className="char-detail-bag-item" title={g.description}>
                       <span className="char-detail-item-name">
+                        {cIcon && <span className="shop-weapon-emoji"><Icon k={cIcon} size={18} /></span>}
                         {g.name}
                         {g.count > 1 && <span className="bag-count"> ×{g.count}</span>}
                       </span>
@@ -526,7 +531,8 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
                         {NON_TARGETABLE_ITEMS.has(g.name) ? 'Utiliser' : 'Cibler'}
                       </button>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className="char-detail-empty">Aucun consommable.</p>
@@ -539,7 +545,7 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
                   return (
                     <li key={item.id} className="char-detail-bag-item" title={item.description}>
                       <span className="char-detail-item-name">
-                        <span className="shop-weapon-emoji">{weaponEmoji(item.weaponType)}</span>
+                        <span className="shop-weapon-emoji"><Icon k={weaponIconKey(item.weaponType)} size={18} /></span>
                         {item.name}
                         {weaponStatLabel(item) ? (
                           <span className="char-detail-atq"> {weaponStatLabel(item)}</span>
@@ -599,7 +605,7 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
                     return (
                       <li key={item.id} className="char-detail-bag-item" title={item.description}>
                         <span className="char-detail-item-name">
-                          {isMono ? '📖 ' : '🔑 '}
+                          <Icon k={isMono ? 'book' : 'medal'} size={16} />{' '}
                           {item.name}
                           {isMono && monoLevel != null && (
                             <span

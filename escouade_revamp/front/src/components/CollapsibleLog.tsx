@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Icon from './Icon';
 
 /**
  * Journal repliable (mobile) : un bouton 📜 flottant ouvre/ferme une feuille
@@ -19,7 +20,7 @@ export default function CollapsibleLog({ entries }: { entries: string[] }) {
         aria-label={open ? 'Fermer le narrateur' : 'Ouvrir le narrateur'}
         title="Narrateur"
       >
-        📜
+        <Icon k="book" size={20} />
       </button>
       <div className="log-sheet" data-open={open}>
         <div className="log">

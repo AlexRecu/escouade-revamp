@@ -19,6 +19,20 @@ export const WEAPON_EMOJI: Record<string, string> = {
   bouclier: '🛡️',
 };
 
+/** Clé d'icône pixel-art (voir `game/iconArt`) par type d'arme. */
+export const WEAPON_ICON: Record<string, string> = {
+  poing: 'fist',
+  lance: 'spear',
+  masse: 'mace',
+  dague: 'dagger',
+  epee: 'sword',
+  marteau: 'hammer',
+  katana: 'katana',
+  arc: 'bow',
+  sceptre: 'staff',
+  bouclier: 'shield',
+};
+
 /** Libellé français (singulier) par type d'arme. */
 export const WEAPON_LABEL: Record<string, string> = {
   poing: 'Poings',
@@ -36,6 +50,11 @@ export const WEAPON_LABEL: Record<string, string> = {
 /** Emoji d'un type d'arme (repli 🗡️ si inconnu). */
 export function weaponEmoji(weaponType: string | null | undefined): string {
   return (weaponType && WEAPON_EMOJI[weaponType]) || '🗡️';
+}
+
+/** Clé d'icône pixel-art d'un type d'arme (repli `sword` si inconnu). */
+export function weaponIconKey(weaponType: string | null | undefined): string {
+  return (weaponType && WEAPON_ICON[weaponType]) || 'sword';
 }
 
 /** Libellé français d'un type d'arme (repli sur la clé si inconnu). */

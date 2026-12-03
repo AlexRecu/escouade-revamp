@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import type { GameState, ExplorationState, CombatState } from '../types/game';
 import { classTokenUrl, tokenUrl, defeatedTokenStyle } from '../utils/tokens';
-import { weaponEmoji, weaponStatLabel, weaponRangeLabel } from '../utils/weapons';
+import { weaponIconKey, weaponStatLabel, weaponRangeLabel } from '../utils/weapons';
+import Icon from './Icon';
 
 type Props = {
   state: GameState | null;
@@ -83,7 +84,7 @@ export default function PartySidebar({ state, connected, exploration, combat, my
               Niveau du monde : <b>{state.party.worldLevel}</b>
             </span>
             <span className="party-gold-inline" title="Pot commun d'or de l'équipe">
-              💰 <b>{gold}</b>
+              <Icon k="gold" size={14} /> <b>{gold}</b>
             </span>
           </div>
           <ul className="party-list">
@@ -135,14 +136,14 @@ export default function PartySidebar({ state, connected, exploration, combat, my
                   <div className="party-weapons">
                     {m.rightHand && (
                       <span title="Main droite">
-                        {weaponEmoji(m.rightHand.weaponType)} {m.rightHand.name}
+                        <Icon k={weaponIconKey(m.rightHand.weaponType)} size={16} /> {m.rightHand.name}
                         {weaponStatLabel(m.rightHand) && <span className="party-weapon-stat"> {weaponStatLabel(m.rightHand)}</span>}
                         {weaponRangeLabel(m.rightHand) && <span className="party-weapon-range" title="Portée"> {weaponRangeLabel(m.rightHand)}</span>}
                       </span>
                     )}
                     {m.leftHand && (
                       <span title="Main gauche">
-                        {weaponEmoji(m.leftHand.weaponType)} {m.leftHand.name}
+                        <Icon k={weaponIconKey(m.leftHand.weaponType)} size={16} /> {m.leftHand.name}
                         {weaponStatLabel(m.leftHand) && <span className="party-weapon-stat"> {weaponStatLabel(m.leftHand)}</span>}
                         {weaponRangeLabel(m.leftHand) && <span className="party-weapon-range" title="Portée"> {weaponRangeLabel(m.leftHand)}</span>}
                       </span>

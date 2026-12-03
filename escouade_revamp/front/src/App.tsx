@@ -6,6 +6,7 @@ import WorldTree from './components/WorldTree';
 import City from './components/City';
 import DungeonView from './components/DungeonView';
 import TilePrototype from './components/TilePrototype';
+import IconPrototype from './components/IconPrototype';
 import CombatView from './components/CombatView';
 import AuthScreen from './components/AuthScreen';
 import PartySidebar from './components/PartySidebar';
@@ -34,6 +35,8 @@ function App() {
   const [view, setView] = useState<View>({ name: 'world' });
   // Prototype des tuiles générées (Canvas 2D) — écran de validation du look.
   const [showTilePrototype, setShowTilePrototype] = useState(false);
+  // Prototype des icônes pixel-art (remplacement des emojis).
+  const [showIconPrototype, setShowIconPrototype] = useState(false);
   // Membre sélectionné pour le panneau de détail (id, null = fermé).
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   // Menu déroulant du bandeau (bouton pseudo → Changer de partie / Déconnexion).
@@ -300,6 +303,12 @@ function App() {
     return <TilePrototype onBack={() => window.history.back()} />;
   }
 
+  // Prototype des icônes pixel-art accessible sans connexion : ouvrir
+  // http://localhost:5173/?icons=1.
+  if (new URLSearchParams(window.location.search).has('icons')) {
+    return <IconPrototype onBack={() => window.history.back()} />;
+  }
+
   // Pas connecté → écran d'authentification.
   if (!user) {
     return (
@@ -360,6 +369,13 @@ function App() {
           title="Prototype des tuiles générées"
         >
           🎨
+        </button>
+        <button
+          className="user-menu-toggle"
+          onClick={() => setShowIconPrototype(true)}
+          title="Prototype des icônes pixel-art"
+        >
+          🖌️
         </button>
         <div className="user-menu" ref={userMenuRef}>
           <button
@@ -430,6 +446,8 @@ function App() {
               accessible depuis le header (🎨). Remplace le contenu principal. */}
           {showTilePrototype ? (
             <TilePrototype onBack={() => setShowTilePrototype(false)} />
+          ) : showIconPrototype ? (
+            <IconPrototype onBack={() => setShowIconPrototype(false)} />
           ) : (
           <>
           {/* Pas dans une partie → écran de lobby (créer / rejoindre / spectateur). */}

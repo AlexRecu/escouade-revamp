@@ -1,6 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PartyMember } from '../types/game';
 import { classTokenUrl, monsterTokenUrl } from '../utils/tokens';
+import Icon from './Icon';
+
+/**
+ * Effet superposé sans icône dédiée → emoji de repli.
+ * `UnitState.effect` stocke directement le **nom de l'effet** (= clé d'icône
+ * pixel-art quand elle existe : `fire`, `heal`, `rope`…), ce qui rend le code
+ * lisible et non ambigu (ex. `heal` vs `holy` vs `skill` au lieu de ✨).
+ * Seuls les effets **sans** icône dédiée ont besoin d'un emoji de repli ici.
+ */
+const EFFECT_FALLBACK: Record<string, string> = {
+  teleport: '🌀',
+  damage: '💥',
+  steal: '🤫',
+  scan: '🔍',
+  learn: '👀',
+  status: '💫',
+};
 
 /**
  * Démo animée d'une compétence : une mini-scène (personnage + 2 ennemis) qui
@@ -10,6 +27,10 @@ import { classTokenUrl, monsterTokenUrl } from '../utils/tokens';
  * Le système est extensible : `getSkillDemoScript` contient des scripts
  * spécifiques pour les compétences connues, et un fallback générique pour les
  * autres (basé sur la description + la cible).
+ *
+ * Les effets superposés (`UnitState.effect`) sont des **noms d'effets**
+ * (= clés d'icône pixel-art : `fire`, `heal`, `rope`…), ce qui rend le code
+ * lisible et non ambigu (voir `EFFECT_FALLBACK` pour les effets sans icône).
  */
 
 type UnitKey = 'hero' | 'e1' | 'e2';
@@ -24,7 +45,7 @@ type UnitState = {
   maxHp: number;
   /** Unité « active » (halo). */
   active?: boolean;
-  /** Emoji d'effet superposé (🌀 ⚔️ 💥 ✨ …). */
+  /** Nom de l'effet superposé (= clé d'icône : `fire`, `heal`, `rope`…). */
   effect?: string;
   dead?: boolean;
 };
@@ -64,7 +85,10 @@ export type DemoAbility = {
 /** Positions de base sur la grille 4×4 : héros à gauche, ennemis à droite. */
 const BASE = {
   hero: { col: 0, row: 1 },
-  e1: { col: 3, row: 0 },
+  // Ennemis rapprochés du centre et décalés : le Gobelin (e1) est plus
+  // proche, le Frelon (e2) plus loin — pour distinguer la cible la plus
+  // proche de la plus lointaine et laisser la place aux animations/PV.
+  e1: { col: 2, row: 2 },
   e2: { col: 3, row: 3 },
 };
 
@@ -127,11 +151,11 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
   if (skill.name === "Pas de l'ombre") {
     return [
       { log: `Le tour de ${heroName} commence.`, units: { ...u, hero: { ...u.hero, active: true } }, ms: 1500 },
-      { log: `${heroName} utilise Pas de l'ombre.`, units: { ...u, hero: { ...u.hero, active: true, effect: '🌀' } }, ms: 1500 },
+      { log: `${heroName} utilise Pas de l'ombre.`, units: { ...u, hero: { ...u.hero, active: true, effect: 'teleport' } }, ms: 1500 },
       {
         log: `${heroName} est téléporté derrière la cible la plus éloignée.`,
         units: {
-          hero: { col: 2, row: 3, hp: 18, maxHp: 18, active: true, effect: '🌀' },
+          hero: { col: 2, row: 3, hp: 18, maxHp: 18, active: true, effect: 'teleport' },
           e1: u.e1,
           e2: { ...u.e2, active: true },
         },
@@ -140,7 +164,7 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
       {
         log: `Son taux de coup critique augmente.`,
         units: {
-          hero: { col: 2, row: 3, hp: 18, maxHp: 18, active: true, effect: '⚔️' },
+          hero: { col: 2, row: 3, hp: 18, maxHp: 18, active: true, effect: 'crit' },
           e1: u.e1,
           e2: u.e2,
         },
@@ -149,9 +173,9 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
       {
         log: `${heroName} attaque ${e2}.`,
         units: {
-          hero: { col: 2, row: 3, hp: 18, maxHp: 18, active: true, effect: '⚔️' },
+          hero: { col: 2, row: 3, hp: 18, maxHp: 18, active: true, effect: 'crit' },
           e1: u.e1,
-          e2: { ...u.e2, active: true, effect: '💥', hp: 5 },
+          e2: { ...u.e2, active: true, effect: 'damage', hp: 5 },
         },
         ms: 1900,
       },
@@ -163,9 +187,9 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
   if (skill.name === 'Vol') {
     return [
       { log: `Le tour de ${heroName} commence.`, units: { ...u, hero: { ...u.hero, active: true } }, ms: 1500 },
-      { log: `${heroName} utilise Vol sur ${e1}.`, units: { ...u, hero: { ...u.hero, active: true, effect: '🤫' }, e1: { ...u.e1, active: true } }, ms: 1600 },
-      { log: `${heroName} fouille le sac de ${e1}…`, units: { ...u, hero: { ...u.hero, active: true, effect: '🤫' }, e1: { ...u.e1, active: true, effect: '🎒' } }, ms: 1700 },
-      { log: `${heroName} vole un objet !`, units: { ...u, hero: { ...u.hero, active: true, effect: '💰' }, e1: { ...u.e1, effect: '💸' } }, ms: 1700 },
+      { log: `${heroName} utilise Vol sur ${e1}.`, units: { ...u, hero: { ...u.hero, active: true, effect: 'steal' }, e1: { ...u.e1, active: true } }, ms: 1600 },
+      { log: `${heroName} fouille le sac de ${e1}…`, units: { ...u, hero: { ...u.hero, active: true, effect: 'steal' }, e1: { ...u.e1, active: true, effect: 'bag' } }, ms: 1700 },
+      { log: `${heroName} vole un objet !`, units: { ...u, hero: { ...u.hero, active: true, effect: 'gold' }, e1: { ...u.e1, effect: 'gold' } }, ms: 1700 },
       { log: `Fin du tour de ${heroName}.`, units: u, ms: 1500 },
     ];
   }
@@ -175,10 +199,10 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
     const hp = heroActionPos(u.e1, 1); // range 1 → héros se rapproche de la cible
     return [
       { log: `Le tour de ${heroName} commence.`, units: { ...u, hero: { ...u.hero, active: true } }, ms: 1500 },
-      { log: `${heroName} se rapproche de ${e1}.`, units: { ...u, hero: { ...hp, hp: 18, maxHp: 18, active: true, effect: '👣' } }, ms: 1600 },
-      { log: `${heroName} utilise Frappe empoisonnée sur ${e1}.`, units: { ...u, hero: { ...hp, hp: 18, maxHp: 18, active: true, effect: '🗡️' }, e1: { ...u.e1, active: true } }, ms: 1600 },
-      { log: `${e1} perd des PV et est empoisonné.`, units: { ...u, hero: { ...hp, hp: 18, maxHp: 18, active: true }, e1: { ...u.e1, active: true, effect: '☠️', hp: 6 } }, ms: 1800 },
-      { log: `Le poison ronge ${e1}.`, units: { ...u, hero: { ...hp, hp: 18, maxHp: 18 }, e1: { ...u.e1, effect: '☠️', hp: 4 } }, ms: 1700 },
+      { log: `${heroName} se rapproche de ${e1}.`, units: { ...u, hero: { ...hp, hp: 18, maxHp: 18, active: true, effect: 'move' } }, ms: 1600 },
+      { log: `${heroName} utilise Frappe empoisonnée sur ${e1}.`, units: { ...u, hero: { ...hp, hp: 18, maxHp: 18, active: true, effect: 'sword' }, e1: { ...u.e1, active: true } }, ms: 1600 },
+      { log: `${e1} perd des PV et est empoisonné.`, units: { ...u, hero: { ...hp, hp: 18, maxHp: 18, active: true }, e1: { ...u.e1, active: true, effect: 'poison', hp: 6 } }, ms: 1800 },
+      { log: `Le poison ronge ${e1}.`, units: { ...u, hero: { ...hp, hp: 18, maxHp: 18 }, e1: { ...u.e1, effect: 'poison', hp: 4 } }, ms: 1700 },
       { log: `Fin du tour de ${heroName}.`, units: { ...u, hero: { ...hp, hp: 18, maxHp: 18 }, e1: { ...u.e1, hp: 4 } }, ms: 1500 },
     ];
   }
@@ -187,10 +211,10 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
   if (skill.name === 'Bouclier impénétrable') {
     return [
       { log: `Le tour de ${heroName} commence.`, units: { ...u, hero: { ...u.hero, active: true } }, ms: 1500 },
-      { log: `${heroName} utilise Bouclier impénétrable.`, units: { ...u, hero: { ...u.hero, active: true, effect: '🛡️' } }, ms: 1600 },
-      { log: `Un bouclier de lumière l'enveloppe (lui et ses alliés, 4 tours).`, units: { ...u, hero: { ...u.hero, active: true, effect: '🛡️' } }, ms: 1900 },
-      { log: `${e1} attaque ${heroName}.`, units: { ...u, hero: { ...u.hero, active: true, effect: '🛡️' }, e1: { ...u.e1, active: true, effect: '⚔️' } }, ms: 1800 },
-      { log: `Le bouclier intercepte l'attaque !`, units: { ...u, hero: { ...u.hero, active: true, effect: '🛡️' }, e1: { ...u.e1, effect: '💥' } }, ms: 1900 },
+      { log: `${heroName} utilise Bouclier impénétrable.`, units: { ...u, hero: { ...u.hero, active: true, effect: 'shield' } }, ms: 1600 },
+      { log: `Un bouclier de lumière l'enveloppe (lui et ses alliés, 4 tours).`, units: { ...u, hero: { ...u.hero, active: true, effect: 'shield' } }, ms: 1900 },
+      { log: `${e1} attaque ${heroName}.`, units: { ...u, hero: { ...u.hero, active: true, effect: 'shield' }, e1: { ...u.e1, active: true, effect: 'attack' } }, ms: 1800 },
+      { log: `Le bouclier intercepte l'attaque !`, units: { ...u, hero: { ...u.hero, active: true, effect: 'shield' }, e1: { ...u.e1, effect: 'damage' } }, ms: 1900 },
       { log: `Fin du tour de ${heroName}.`, units: u, ms: 1500 },
     ];
   }
@@ -199,8 +223,8 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
   if (skill.name === 'Scan') {
     return [
       { log: `Le tour de ${heroName} commence.`, units: { ...u, hero: { ...u.hero, active: true } }, ms: 1500 },
-      { log: `${heroName} utilise Scan sur ${e1}.`, units: { ...u, hero: { ...u.hero, active: true, effect: '🔍' }, e1: { ...u.e1, active: true } }, ms: 1700 },
-      { log: `${heroName} étudie ${e1} (rang, attaques, faiblesses).`, units: { ...u, hero: { ...u.hero, active: true, effect: '📖' }, e1: { ...u.e1, active: true, effect: '📖' } }, ms: 1900 },
+      { log: `${heroName} utilise Scan sur ${e1}.`, units: { ...u, hero: { ...u.hero, active: true, effect: 'scan' }, e1: { ...u.e1, active: true } }, ms: 1700 },
+      { log: `${heroName} étudie ${e1} (rang, attaques, faiblesses).`, units: { ...u, hero: { ...u.hero, active: true, effect: 'book' }, e1: { ...u.e1, active: true, effect: 'book' } }, ms: 1900 },
       { log: `Fin du tour de ${heroName}.`, units: u, ms: 1500 },
     ];
   }
@@ -209,9 +233,9 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
   if (skill.name === 'Apprendre') {
     return [
       { log: `Le tour de ${heroName} commence.`, units: { ...u, hero: { ...u.hero, active: true } }, ms: 1500 },
-      { log: `${heroName} utilise Apprendre sur ${e1}.`, units: { ...u, hero: { ...u.hero, active: true, effect: '👀' }, e1: { ...u.e1, active: true } }, ms: 1700 },
-      { log: `${heroName} étudie les mouvements de ${e1}…`, units: { ...u, hero: { ...u.hero, active: true, effect: '📖' }, e1: { ...u.e1, active: true, effect: '📖' } }, ms: 1900 },
-      { log: `${heroName} apprend une capacité de ${e1} !`, units: { ...u, hero: { ...u.hero, active: true, effect: '✨' }, e1: { ...u.e1, effect: '✨' } }, ms: 1900 },
+      { log: `${heroName} utilise Apprendre sur ${e1}.`, units: { ...u, hero: { ...u.hero, active: true, effect: 'learn' }, e1: { ...u.e1, active: true } }, ms: 1700 },
+      { log: `${heroName} étudie les mouvements de ${e1}…`, units: { ...u, hero: { ...u.hero, active: true, effect: 'book' }, e1: { ...u.e1, active: true, effect: 'book' } }, ms: 1900 },
+      { log: `${heroName} apprend une capacité de ${e1} !`, units: { ...u, hero: { ...u.hero, active: true, effect: 'skill' }, e1: { ...u.e1, effect: 'skill' } }, ms: 1900 },
       { log: `Fin du tour de ${heroName}.`, units: u, ms: 1500 },
     ];
   }
@@ -237,7 +261,7 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
   if (heroMoved) {
     steps.push({
       log: `${heroName} se rapproche de ${targetName}.`,
-      units: { ...u, hero: { ...heroPos, hp: 18, maxHp: 18, active: true, effect: '👣' } },
+      units: { ...u, hero: { ...heroPos, hp: 18, maxHp: 18, active: true, effect: 'move' } },
       ms: 1600,
     });
   }
@@ -246,7 +270,7 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
   if (hpCost > 0) {
     steps.push({
       log: `${heroName} paie ${hpCost} PV pour lancer ${skill.name}.`,
-      units: { ...u, hero: { ...heroPos, hp: heroHpAfterCost, maxHp: 18, active: true, effect: '🩸' } },
+      units: { ...u, hero: { ...heroPos, hp: heroHpAfterCost, maxHp: 18, active: true, effect: 'hp' } },
       ms: 1700,
     });
   }
@@ -256,7 +280,7 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
     log: isEnemy || isAlly ? `${heroName} utilise ${skill.name} sur ${targetName}.` : `${heroName} utilise ${skill.name}.`,
     units: {
       ...u,
-      hero: { ...heroPos, hp: heroHpAfterCost, maxHp: 18, active: true, effect: '✨' },
+      hero: { ...heroPos, hp: heroHpAfterCost, maxHp: 18, active: true, effect: 'skill' },
       e1: isEnemy ? { ...u.e1, active: true } : u.e1,
     },
     ms: 1600,
@@ -270,7 +294,7 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
       units: {
         ...u,
         hero: { ...heroPos, hp: heroHpAfterCost, maxHp: 18, active: true },
-        e1: isEnemy ? { ...u.e1, active: true, effect: '💥', hp: 6 } : u.e1,
+        e1: isEnemy ? { ...u.e1, active: true, effect: 'damage', hp: 6 } : u.e1,
       },
       ms: 2000,
     });
@@ -281,7 +305,7 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
         units: {
           ...u,
           hero: { ...heroPos, hp: heroHpAfterCost, maxHp: 18 },
-          e1: isEnemy ? { ...u.e1, effect: '☠️', hp: 4 } : u.e1,
+          e1: isEnemy ? { ...u.e1, effect: 'poison', hp: 4 } : u.e1,
         },
         ms: 1800,
       });
@@ -291,7 +315,7 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
       log: `${targetName} regagne des PV.`,
       units: {
         ...u,
-        hero: { ...heroPos, hp: 18, maxHp: 18, active: true, effect: '💚' },
+        hero: { ...heroPos, hp: 18, maxHp: 18, active: true, effect: 'heal' },
         e1: u.e1,
       },
       ms: 1900,
@@ -302,7 +326,7 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
       units: {
         ...u,
         hero: { ...heroPos, hp: heroHpAfterCost, maxHp: 18, active: true },
-        e1: isEnemy ? { ...u.e1, active: true, effect: '💫' } : u.e1,
+        e1: isEnemy ? { ...u.e1, active: true, effect: 'status' } : u.e1,
       },
       ms: 1900,
     });
@@ -311,7 +335,7 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
       log: skill.description,
       units: {
         ...u,
-        hero: { ...heroPos, hp: heroHpAfterCost, maxHp: 18, active: true, effect: '✨' },
+        hero: { ...heroPos, hp: heroHpAfterCost, maxHp: 18, active: true, effect: 'skill' },
         e1: isEnemy ? { ...u.e1, active: true } : u.e1,
       },
       ms: 2000,
@@ -383,7 +407,11 @@ export default function SkillDemo({ member, skill, kind = 'skill' }: Props) {
         className={`skill-demo-unit ${isHero ? 'hero' : 'enemy'}${s.active ? ' active' : ''}${s.dead ? ' dead' : ''}`}
         style={{ left: `${(s.col + 0.5) * 25}%`, top: `${(s.row + 0.5) * 25}%` }}
       >
-        {s.effect && <span className="skill-demo-fx" aria-hidden>{s.effect}</span>}
+        {s.effect && (
+          <span className="skill-demo-fx" aria-hidden>
+            <Icon k={s.effect} size={22} fallback={EFFECT_FALLBACK[s.effect]} />
+          </span>
+        )}
         <img className="skill-demo-token" src={token} alt={name} />
         <span className="skill-demo-name">{name}</span>
         <div className="skill-demo-hpbar">

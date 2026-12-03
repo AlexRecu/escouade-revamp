@@ -1,25 +1,28 @@
 import type { MonstronomiconEntry } from '../types/game';
 import { monsterTokenUrl, DEFAULT_TOKEN_URL } from '../utils/tokens';
+import Icon from './Icon';
 
 type Props = {
   /** Monstres/classes étudiés (données dérivées du bestiaire côté serveur). */
   entries: MonstronomiconEntry[];
 };
 
-/** Emoji par élément (pour les faiblesses/résistances/immunités). */
-const ELEMENT_ICON: Record<string, string> = {
-  Feu: '🔥',
-  Glace: '❄️',
-  Air: '💨',
-  Foudre: '⚡',
-  Terre: '🪨',
-  Sacré: '✨',
-  'Ténèbres': '🌑',
+/** Clé d'icône pixel-art + emoji de repli par élément (faiblesses/résistances/immunités). */
+const ELEMENT_ICON: Record<string, { k: string; emoji: string }> = {
+  Feu: { k: 'fire', emoji: '🔥' },
+  Glace: { k: 'ice', emoji: '❄️' },
+  Air: { k: 'air', emoji: '💨' },
+  Foudre: { k: 'lightning', emoji: '⚡' },
+  Terre: { k: 'earth', emoji: '🪨' },
+  Sacré: { k: 'holy', emoji: '✨' },
+  'Ténèbres': { k: 'dark', emoji: '🌑' },
 };
 
-/** Renvoie l'emoji d'un élément (ou un point neutre si inconnu). */
-function elementIcon(el: string): string {
-  return ELEMENT_ICON[el] ?? '•';
+/** Renvoie l'icône d'un élément (ou un point neutre si inconnu). */
+function elementIcon(el: string) {
+  const e = ELEMENT_ICON[el];
+  if (!e) return '•';
+  return <Icon k={e.k} size={14} fallback={e.emoji} />;
 }
 
 /**
@@ -79,7 +82,7 @@ export default function MonstronomiconView({ entries }: Props) {
 
   return (
     <div className="mono-view">
-      <h5 className="mono-view-title">📖 Monstronomicon — {entries.length} entrée(s)</h5>
+      <h5 className="mono-view-title"><Icon k="book" size={16} /> Monstronomicon — {entries.length} entrée(s)</h5>
       <ul className="mono-view-list">
         {entries.map((e) => (
           <li key={e.name} className="mono-entry">

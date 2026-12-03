@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ExplorationState, FishResult } from '../types/game';
 import type { ExplorationDirection } from '../api/socket';
 import CollapsibleLog from './CollapsibleLog';
+import Icon from './Icon';
 import { getBiomeArt, tileFor, LN, LE, LS, LW, type BiomeKey } from '../game/tileArt';
 
 type Props = {
@@ -155,7 +156,7 @@ export default function DungeonView({ exploration, logs, fishResult, onMove, onR
   const rows = tileMap.length;
   const cols = tileMap[0]?.length ?? 0;
   // Icône de la tuile d'arrivée : porte (sortie) ou escalier (étage suivant).
-  const exitIcon = exitType === 'door' ? '🚪' : '🪜';
+  const exitIcon = exitType === 'door' ? 'door' : 'ladder';
   const exitLabel = exitType === 'door' ? 'Sortie' : 'Escalier';
 
   // Textures de tuiles (Canvas 2D, pixel-art) : le mur (r,c) est-il adjacent
@@ -201,13 +202,13 @@ export default function DungeonView({ exploration, logs, fishResult, onMove, onR
     getBiomeArt(biomeKey);
   }, [biomeKey]);
 
-  // Rotation de la barque 🚣‍♂️ (l'emoji fait face à l'ouest par défaut).
-  const boatRotation = (dir: ExplorationDirection): number => {
+  // Barque : icône pixel-art dédiée par direction (remplace l'emoji rotatif).
+  const boatIcon = (dir: ExplorationDirection): string => {
     switch (dir) {
-      case 'west': return 0;
-      case 'north': return 90;
-      case 'east': return 180;
-      case 'south': return 270;
+      case 'north': return 'boatUp';
+      case 'east': return 'boatRight';
+      case 'south': return 'boatDown';
+      case 'west': return 'boatLeft';
     }
   };
 
@@ -256,16 +257,16 @@ export default function DungeonView({ exploration, logs, fishResult, onMove, onR
                 const isBloodDoor = bloodDoor && bloodDoor.row === r && bloodDoor.col === c;
                 if (isBloodDoor) cls += ' blood-door';
                 // Sur le lac, l'équipe est en barque 🚣‍♂️ orientée selon la
-                // dernière direction ; sinon l'icône équipe 👥.
+                // dernière direction ; sinon l'icône équipe.
                 const isBoat = isPos && isLake;
                 let icon = '';
-                if (isPos) icon = isLake ? '🚣‍♂️' : '👥';
-                else if (campfireSet.has(`${r},${c}`)) icon = campUsed ? '🪵' : '🔥';
-                else if (chest) icon = chest.opened ? '📭' : chest.type === 'rare' ? '💎' : '📦';
-                else if (isDemon) icon = '👹';
-                else if (isBloodDoor) icon = '🩸';
+                if (isPos) icon = isLake ? '' : 'team';
+                else if (campfireSet.has(`${r},${c}`)) icon = campUsed ? 'campfireOut' : 'campfire';
+                else if (chest) icon = chest.opened ? 'chestEmpty' : chest.type === 'rare' ? 'chestRare' : 'chest';
+                else if (isDemon) icon = 'demon';
+                else if (isBloodDoor) icon = 'bloodDoor';
                 else if (isEnd) icon = exitIcon;
-                else if (isStart) icon = '📍';
+                else if (isStart) icon = 'start';
 
                 // Texture de tuile (Canvas 2D) : toutes les tuiles affichent
                 // leur texture (sol ou mur). La porte de sang garde son fond dédié.
@@ -289,28 +290,31 @@ export default function DungeonView({ exploration, logs, fishResult, onMove, onR
                         }
                       : undefined}
                   >
-                    {icon && (
-                      <span
-                        className={isBoat ? 'tile-icon boat-icon' : 'tile-icon'}
-                        style={isBoat ? { transform: `rotate(${boatRotation(boatDir)}deg)` } : undefined}
-                      >
-                        {icon}
+                    {isBoat ? (
+                      // Barque : icône pixel-art orientée selon la dernière
+                      // direction ; pendant la pêche, on affiche la canne.
+                      <span className="tile-icon boat-icon">
+                        <Icon k={fishing ? 'fishing' : boatIcon(boatDir)} size={22} />
                       </span>
-                    )}
+                    ) : icon ? (
+                      <span className="tile-icon">
+                        <Icon k={icon} size={22} />
+                      </span>
+                    ) : null}
                   </div>
                 );
               })
             )}
           </div>
           <div className="dungeon-legend">
-            <span>{isLake ? '🚣‍♂️ Barque' : '👥 Équipe'}</span>
-            <span>🔥 Feu de camp</span>
-            <span>📦 Coffre</span>
-            <span>💎 Coffre rare</span>
-            {demon && <span title={demon.name}>👹 Démon</span>}
-            {bloodDoor && <span title="Porte de sang (Zeromus derrière)">🩸 Porte de sang</span>}
-            <span>{exitIcon} {exitLabel}</span>
-            <span>📍 Départ</span>
+            <span>{isLake ? <><Icon k="boatUp" size={14} /> Barque</> : <><Icon k="team" size={14} /> Équipe</>}</span>
+            <span><Icon k="campfire" size={14} /> Feu de camp</span>
+            <span><Icon k="chest" size={14} /> Coffre</span>
+            <span><Icon k="chestRare" size={14} /> Coffre rare</span>
+            {demon && <span title={demon.name}><Icon k="demon" size={14} /> Démon</span>}
+            {bloodDoor && <span title="Porte de sang (Zeromus derrière)"><Icon k="bloodDoor" size={14} /> Porte de sang</span>}
+            <span><Icon k={exitIcon} size={14} /> {exitLabel}</span>
+            <span><Icon k="start" size={14} /> Départ</span>
           </div>
           {/* Journal sous la légende. La ligne de pêche (animation) est
               ajoutée en tête du journal quand elle est active. */}
@@ -337,7 +341,7 @@ export default function DungeonView({ exploration, logs, fishResult, onMove, onR
             >
               {activeCampfire.used
                 ? 'Feu de camp éteint'
-                : `🔥 Se reposer (+${Math.round(activeCampfire.restoredHp * 100)}% PV/MP)`}
+                : <><Icon k="campfire" size={16} /> Se reposer (+{Math.round(activeCampfire.restoredHp * 100)}% PV/MP)</>}
             </button>
           )}
 
@@ -348,10 +352,10 @@ export default function DungeonView({ exploration, logs, fishResult, onMove, onR
               disabled={activeChest.opened}
             >
               {activeChest.opened
-                ? '📭 Coffre vide'
+                ? <><Icon k="chestEmpty" size={16} /> Coffre vide</>
                 : activeChest.type === 'rare'
-                  ? '💎 Ouvrir le coffre rare'
-                  : '📦 Ouvrir le coffre'}
+                  ? <><Icon k="chestRare" size={16} /> Ouvrir le coffre rare</>
+                  : <><Icon k="chest" size={16} /> Ouvrir le coffre</>}
             </button>
           )}
 
@@ -362,7 +366,7 @@ export default function DungeonView({ exploration, logs, fishResult, onMove, onR
               disabled={completed}
               title="Allume un feu de camp sur la case courante (qui doit être vide) et s'y repose (+50% PV/MP)."
             >
-              🪵 Allumer un feu de bois ({woodCount})
+              <Icon k="wood" size={16} /> Allumer un feu de bois ({woodCount})
             </button>
           )}
 
@@ -373,7 +377,7 @@ export default function DungeonView({ exploration, logs, fishResult, onMove, onR
               disabled={completed}
               title="Consomme le « Cœur de sang » pour ouvrir la porte de sang et révéler Zeromus."
             >
-              🩸 Faire le rituel de la porte de sang
+              <Icon k="bloodDoor" size={16} /> Faire le rituel de la porte de sang
             </button>
           )}
 
@@ -384,7 +388,7 @@ export default function DungeonView({ exploration, logs, fishResult, onMove, onR
               disabled={completed || fishing}
               title="Lance la ligne dans le lac. Sur les 5 cases de la croix, on peut pêcher Mateus."
             >
-              {fishing ? `${fishingEmoji} Pêche en cours…` : '🎣 Pêcher'}
+              {fishing ? `${fishingEmoji} Pêche en cours…` : <><Icon k="fishing" size={16} /> Pêcher</>}
             </button>
           )}
 

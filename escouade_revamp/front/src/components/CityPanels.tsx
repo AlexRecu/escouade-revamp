@@ -3,7 +3,9 @@ import type { GameState, ShopItem, BagItem } from '../types/game';
 import type { GameActions } from '../game/useGame';
 import type { Status } from '../types/world';
 import { fetchStatuses } from '../api/client';
-import { weaponEmoji, weaponStatLabel, weaponRangeLabel, canEquip } from '../utils/weapons';
+import { weaponIconKey, weaponStatLabel, weaponRangeLabel, canEquip } from '../utils/weapons';
+import { consumableIconKey } from '../utils/consumables';
+import Icon from './Icon';
 
 type Props = {
   activeBuilding: string | null;
@@ -80,7 +82,7 @@ function ResidentPanel({ state, actions, npcName, onClose }: { state: GameState;
   return (
     <div>
       <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>
-        🧑 {resident.name}
+        <Icon k="resident" size={16} /> {resident.name}
       </h3>
       <p style={{ fontSize: 13, lineHeight: 1.5, margin: '0 0 12px', color: 'var(--text-dim)' }}>
         « {resident.dialogue} »
@@ -130,7 +132,7 @@ function CaravanPanel({
               disabled={!canAfford}
               onClick={() => actions.caravan(dest.id)}
             >
-              🏰 {dest.name}
+              <Icon k="hub" size={16} /> {dest.name}
               <span className="caravan-cost">20 or</span>
             </button>
           );
@@ -185,8 +187,12 @@ function ShopItemRow({
   // Chips statut / élément (armes) : affichées à côté de la stat.
   const statusChip = isWeapon && item.status ? item.status : null;
   const elementChip = isWeapon && item.element ? item.element : null;
-  // Emoji du type d'arme (ex. 🗡️).
-  const emoji = isWeapon ? weaponEmoji(item.weaponType) : null;
+  // Clé d'icône : type d'arme (ex. sword) ou consommable (ex. potionRed).
+  const iconKey = isWeapon
+    ? weaponIconKey(item.weaponType)
+    : item.kind === 'consumable'
+      ? consumableIconKey(item.name)
+      : null;
   // Tooltip du statut : effet + contre-statut (depuis statuses_data.json).
   const statusInfo = statusChip ? statuses.get(statusChip) : undefined;
   const statusTitle = statusInfo
@@ -199,7 +205,7 @@ function ShopItemRow({
     <li className={`shop-item${greyed ? ' shop-item-disabled' : ''}`}>
       <div className="shop-item-row">
         <span className="shop-name">
-          {emoji ? <span className="shop-weapon-emoji">{emoji} {item.name}</span> : <span>{item.name}</span>} 
+          {iconKey ? <span className="shop-weapon-emoji"><Icon k={iconKey} size={18} /> {item.name}</span> : <span>{item.name}</span>} 
           {(statusChip || elementChip) ? (
             <span className="shop-meta">
               {statusChip ? (
@@ -446,7 +452,7 @@ function InnPanel({ state, actions, onClose }: { state: GameState; actions: Game
         (pot commun).
       </p>
       <button onClick={() => actions.rest()} disabled={gold < cost}>
-        🛏️ Dormir ({cost} or)
+        <Icon k="inn" size={16} /> Dormir ({cost} or)
       </button>
       <button onClick={onClose} style={{ marginTop: 8 }}>Fermer</button>
     </div>
@@ -528,7 +534,7 @@ function QuestPanel({ state, actions, onClose }: { state: GameState; actions: Ga
       )}
       {hunts.length > 0 && (
         <>
-          <h5>🏹 Chasse</h5>
+          <h5><Icon k="bow" size={16} /> Chasse</h5>
           <ul className="quest-list">
             {hunts.map((h) => {
               const pct = Math.min(100, Math.round((h.kills / h.totalKills) * 100));

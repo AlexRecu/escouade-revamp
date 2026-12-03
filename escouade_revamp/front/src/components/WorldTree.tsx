@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { WorldSummary, Hub, Dungeon } from '../types/world';
 import { computeLayout, type TreeNode } from '../game/forceLayout';
 import { monsterTokenUrl } from '../utils/tokens';
+import Icon from './Icon';
 
 type Props = {
   world: WorldSummary;
@@ -249,17 +250,17 @@ function HubPanel({
 }) {
   return (
     <div className="node-panel">
-      <h3 className="node-panel-title">🏰 {hub.name}</h3>
+      <h3 className="node-panel-title"><Icon k="hub" size={18} /> {hub.name}</h3>
       <p className="node-panel-desc">{hub.description}</p>
       <div className="node-panel-services">
-        {hub.services.shop && <span className="svc">🏪 Marchand</span>}
-        {hub.services.inn && <span className="svc">🛏️ Auberge</span>}
-        {hub.services.church && <span className="svc">⛪ Sanctuaire</span>}
-        {hub.services.questBoard && <span className="svc">📜 Quêtes</span>}
+        {hub.services.shop && <span className="svc"><Icon k="shop" size={14} /> Marchand</span>}
+        {hub.services.inn && <span className="svc"><Icon k="inn" size={14} /> Auberge</span>}
+        {hub.services.church && <span className="svc"><Icon k="church" size={14} /> Sanctuaire</span>}
+        {hub.services.questBoard && <span className="svc"><Icon k="quest" size={14} /> Quêtes</span>}
       </div>
       {locked && (
         <p className="node-panel-locked">
-          🔒 Ville inaccessible : traversez une zone ou voyagez en caravane.
+          <Icon k="lock" size={14} /> Ville inaccessible : traversez une zone ou voyagez en caravane.
         </p>
       )}
       <button className="node-panel-btn" onClick={onEnter} disabled={locked}>
@@ -291,7 +292,7 @@ function DungeonPanel({
   const floors = dungeon.biome === 'Lake' ? 1 : 2 + level;
   return (
     <div className="node-panel">
-      <h3 className="node-panel-title">⚔️ {dungeon.name}</h3>
+      <h3 className="node-panel-title"><Icon k="dungeon" size={18} /> {dungeon.name}</h3>
       <p className="node-panel-meta">
         Niveau : <b>{level}</b> · {floors} étages
         {completed && <span className="done-tag"> · ✓ terminé</span>}
@@ -328,7 +329,7 @@ function DungeonPanel({
       </p>
       {locked && (
         <p className="node-panel-locked">
-          🔒 Zone non accessible depuis votre position actuelle.
+          <Icon k="lock" size={14} /> Zone non accessible depuis votre position actuelle.
         </p>
       )}
       <button className="node-panel-btn" onClick={onEnter} disabled={locked}>
@@ -386,6 +387,8 @@ function Node({
         stroke={isCurrent ? '#fff' : '#0d0b14'}
         strokeWidth={isCurrent ? 3 : 2}
       />
+      {/* TODO icône : remplacer ces emojis de nœud SVG par des <image> SVG
+          (dataURL iconArt) — plus délicat en contexte SVG, à traiter plus tard. */}
       {isHub && <text className="node-icon" y={5} textAnchor="middle">🏰</text>}
       {!isHub && <text className="node-icon" y={5} textAnchor="middle">⚔️</text>}
       {isLocked && !isCurrent && (

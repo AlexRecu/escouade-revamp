@@ -9,18 +9,20 @@ import {
 } from '../game/pathfinding';
 import CityPanels from './CityPanels';
 import CollapsibleLog from './CollapsibleLog';
+import Icon from './Icon';
 
 const TILE = 34; // px (doit correspondre à .tile dans index.css)
 const GAP = 2; // px (gap de la grille)
 const PADDING = 4; // px (padding de .city-grid — origine du positionnement absolu)
 const STEP_MS = 180; // durée d'une case (doit correspondre à la transition CSS)
 
+/** Clé d'icône pixel-art (voir `game/iconArt`) par bâtiment de ville. */
 const BUILDING_ICON: Record<string, string> = {
-  shop: '🏪',
-  inn: '🛏️',
-  church: '⛪',
-  questBoard: '📜',
-  caravan: '🐫',
+  shop: 'shop',
+  inn: 'inn',
+  church: 'church',
+  questBoard: 'quest',
+  caravan: 'caravan',
 };
 
 const BUILDING_LABEL: Record<string, string> = {
@@ -30,9 +32,6 @@ const BUILDING_LABEL: Record<string, string> = {
   questBoard: 'Tableau des quêtes',
   caravan: 'Caravane',
 };
-
-/** Icône d'un PNJ de ville (cliquable — dialogue + objets de quête). */
-const RESIDENT_ICON = '🧑';
 
 /** Libellé d'un service de ville (bâtiment, caravane ou PNJ `resident:<nom>`). */
 function resolveLabel(service: string): string {
@@ -303,16 +302,26 @@ export default function City({ hub, onBack, world, state, gameLogs, actions }: P
                             : undefined
                   }
                 >
-                  {building ? BUILDING_ICON[building.service] : resident ? RESIDENT_ICON : isCaravan ? BUILDING_ICON.caravan : isExit ? '🚪' : ''}
+                  {building
+                    ? <Icon k={BUILDING_ICON[building.service]} size={30} />
+                    : resident
+                      ? <Icon k="resident" size={30} title="PNJ" />
+                      : isCaravan
+                        ? <Icon k={BUILDING_ICON.caravan} size={30} />
+                        : isExit
+                          ? <Icon k="door" size={30} />
+                          : ''}
                 </div>
               );
             }),
           )}
-          {/* Personnage (superposé, positionné en pixels) */}
+          {/* Personnage (superposé, positionné en pixels) : icône « équipe ». */}
           <div
             className="character"
             style={{ left: charLeft, top: charTop, width: charSize, height: charSize }}
-          />
+          >
+            <Icon k="team" size={charSize} />
+          </div>
         </div>
       </div>
 
