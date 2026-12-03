@@ -19,7 +19,7 @@
         [false, true, true, true, true, true, true, true, true, true, true, true, true, false],
         [false, false, false, false, false, false, false, false, false, false, false, false, false, false]
       ],
-      "startTile": { "row": 7, "col": 7 },
+      "startTile": { "row": 1, "col": 7 },
       "buildings": [
         { "service": "shop", "row": 3, "col": 5 },
         { "service": "inn", "row": 5, "col": 10 },
@@ -48,7 +48,7 @@
         [false, true, true, true, true, true, true, true, true, true, true, true, true, false],
         [false, false, false, false, false, false, false, false, false, false, false, false, false, false]
       ],
-      "startTile": { "row": 7, "col": 7 },
+      "startTile": { "row": 7, "col": 1 },
       "buildings": [
         { "service": "shop", "row": 4, "col": 9 },
         { "service": "inn", "row": 3, "col": 4 },
@@ -56,9 +56,9 @@
         { "service": "questBoard", "row": 11, "col": 5 }
       ],
       "residents": [
-        { "name": "Franny", "row": 0, "col": 3, "dialogue": "Ma sœur a disparu dans les bois... S'il vous plaît, trouvez le coupable. C'est dans la Forêt des soupirs." },
-        { "name": "Voyante", "row": 13, "col": 3, "dialogue": "Les voies du seigneur sont impénétrables. La salle de voyance du château détient la réponse. Voici la clef.", "questItem": "Clef de voyance" },
-        { "name": "Quartemino", "row": 0, "col": 10, "dialogue": "Il existe une porte de sang dans la Grotte de l'Écho. Derrière elle se tient Zeromus, le Condamnateur. Voici le Cœur de sang qu'il faut pour ouvrir la porte.", "questItem": "Cœur de sang" }
+        { "name": "Franny", "row": 1, "col": 3, "dialogue": "Ma sœur a disparu dans les bois... S'il vous plaît, trouvez le coupable. C'est dans la Forêt des soupirs." },
+        { "name": "Voyante", "row": 12, "col": 3, "dialogue": "Les voies du seigneur sont impénétrables. La salle de voyance du château détient la réponse. Voici la clef.", "questItem": "Clef de voyance" },
+        { "name": "Quartemino", "row": 1, "col": 10, "dialogue": "Il existe une porte de sang dans la Grotte de l'Écho. Derrière elle se tient Zeromus, le Condamnateur. Voici le Cœur de sang qu'il faut pour ouvrir la porte.", "questItem": "Cœur de sang" }
       ],
       "exit": { "row": 7, "col": 0, "label": "Sortie vers les donjons" },
       "caravan": { "row": 8, "col": 1 }
@@ -82,7 +82,7 @@
         [false, true, true, true, true, true, true, true, true, true, true, true, true, false],
         [false, false, false, false, false, false, false, true, false, false, false, false, false, false]
       ],
-      "startTile": { "row": 7, "col": 7 },
+      "startTile": { "row": 12, "col": 7 },
       "buildings": [
         { "service": "shop", "row": 4, "col": 4 },
         { "service": "inn", "row": 10, "col": 10 },
@@ -90,7 +90,7 @@
         { "service": "questBoard", "row": 11, "col": 4 }
       ],
       "residents": [
-        { "name": "Pêcheur", "row": 0, "col": 3, "dialogue": "Le lac est hanté, mon ami. Quelque chose se cache sous l'eau... Prenez mon embarcation et allez pêcher au lac.", "questItem": "Embarcation" }
+        { "name": "Pêcheur", "row": 1, "col": 3, "dialogue": "Le lac est hanté, mon ami. Quelque chose se cache sous l'eau... Prenez mon embarcation et allez pêcher au lac.", "questItem": "Embarcation" }
       ],
       "exit": { "row": 13, "col": 7, "label": "Sortie vers les donjons" },
       "caravan": { "row": 12, "col": 6 }
@@ -114,7 +114,7 @@
         [false, true, true, true, true, true, true, true, true, true, true, true, true, false],
         [false, false, false, false, false, false, false, false, false, false, false, false, false, false]
       ],
-      "startTile": { "row": 7, "col": 7 },
+      "startTile": { "row": 7, "col": 12 },
       "buildings": [
         { "service": "shop", "row": 10, "col": 4 },
         { "service": "inn", "row": 4, "col": 10 },
