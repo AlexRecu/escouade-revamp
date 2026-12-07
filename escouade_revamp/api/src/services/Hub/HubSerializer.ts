@@ -123,6 +123,34 @@ export class HubSerializer {
   }
 
   /**
+   * Passifs de classe du personnage (fiche perso). Combine le passif déclaré
+   * (`specialAbility`) avec les passifs dérivés qui n'y figurent pas toujours :
+   * Chi / Absorption du mana (+1 PM/tour), Double poings (Moine), déplacement
+   * augmenté (Voleur 2 cases, Pied véloce). Dédupliqué sur le texte.
+   */
+  static passives(member: Character): string[] {
+    const out: string[] = [];
+    const sa = member.job.specialAbility ?? "";
+    if (sa) out.push(sa);
+    // Chi (Moine) / Absorption du mana (Mages) : +1 PM à chaque tour.
+    if (member.job.mpRegenPerTurn > 0 && !/PM/i.test(sa)) {
+      out.push(member.job.baseName === "Moine"
+        ? "Chi : +1 PM à chaque tour"
+        : "Absorption du mana : +1 PM à chaque tour");
+    }
+    // Double poings (Moine) : capacité d'arts martiaux, pas dans specialAbility.
+    if (member.job.baseName === "Moine" && member.job.weapons.includes("poing") && !/poing/i.test(sa)) {
+      out.push("Double poings : un poing dans chaque main");
+    }
+    // Déplacement augmenté (Voleur 2 cases ; le Pied véloce est déjà dans specialAbility).
+    const move = member.getMovementRange();
+    if (move > 1 && !/d\u00e9placement/i.test(sa)) {
+      out.push(`Déplacement : ${move} cases par tour`);
+    }
+    return out;
+  }
+
+  /**
    * Données du Monstronomicon pour le front (fiche consultable). `null` si le
    * membre n'est pas un Mage bleu (seul le Sage bleu peut l'ouvrir).
    */
@@ -245,6 +273,8 @@ export class HubSerializer {
           equippableWeapons: m.job.weapons,
           // Peut-il tenir une arme en main gauche (passif Double Armement) ?
           canDualWield: this.canDualWield(m),
+          // Passifs de classe (fiche perso) : spécialité + passifs dérivés.
+          passives: this.passives(m),
           // Monstronomicon (Mage bleu) : monstres/classes étudiés (fiche).
           monstronomicon: this.monstronomiconData(m),
           // Niveau du Monstronomicon (Mage bleu) : rang max scannable, ou null.

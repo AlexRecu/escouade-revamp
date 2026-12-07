@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { PartyMember, Statistics, BagItem } from '../types/game';
 import type { GameActions } from '../game/useGame';
 import { classTokenUrl, tokenUrl, defeatedTokenStyle } from '../utils/tokens';
-import { weaponIconKey, weaponLabel, weaponStatLabel, weaponRangeLabel, skillRangeLabel } from '../utils/weapons';
+import { weaponIconKey, weaponLabel, weaponStatLabel, weaponRangeLabel, skillRangeLabel, weaponTrait } from '../utils/weapons';
 import { consumableIconKey } from '../utils/consumables';
 import MonstronomiconView from './MonstronomiconView';
 import SkillDemo from './SkillDemo';
@@ -234,6 +234,18 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
               </div>
             </section>
           )}
+
+          {/* Passifs de classe (spécialité + passifs dérivés). */}
+          {member.passives && member.passives.length > 0 && (
+            <section className="char-detail-section">
+              <h4><Icon k="skill" size={16} /> Passifs</h4>
+              <ul className="char-detail-passives">
+                {member.passives.map((p, i) => (
+                  <li key={i} className="char-detail-passive">{p}</li>
+                ))}
+              </ul>
+            </section>
+          )}
           </>
           )}
 
@@ -419,6 +431,26 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
               <p className="char-detail-empty">Aucune arme.</p>
             )}
           </section>
+
+          {/* Subtilités des types d'armes équipables (passifs mécaniques). */}
+          {member.equippableWeapons && member.equippableWeapons.length > 0 && (
+            <section className="char-detail-section">
+              <h4><Icon k="sword" size={16} /> Subtilités des armes</h4>
+              <ul className="char-detail-traits">
+                {member.equippableWeapons
+                  .map((wt) => ({ wt, trait: weaponTrait(wt) }))
+                  .filter((x) => x.trait)
+                  .map((x) => (
+                    <li key={x.wt} className="char-detail-trait">
+                      <span className="char-detail-trait-name">
+                        <Icon k={weaponIconKey(x.wt)} size={14} /> {weaponLabel(x.wt)}
+                      </span>
+                      <span className="char-detail-trait-desc">{x.trait}</span>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          )}
 
           {/* Équipement (armes équipées, avec attaque et statut) */}
           <section className="char-detail-section">

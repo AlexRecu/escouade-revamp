@@ -1381,6 +1381,8 @@ export class ExplorationSessionService {
           avatar: m.avatar ?? null,
           equippableWeapons: m.job.weapons,
           canDualWield: HubSerializer.canDualWield(m),
+          // Passifs de classe (fiche perso) : spécialité + passifs dérivés.
+          passives: HubSerializer.passives(m),
           // Monstronomicon (Mage bleu) : monstres/classes étudiés (fiche).
           monstronomicon: HubSerializer.monstronomiconData(m),
           // Niveau du Monstronomicon (Mage bleu) : rang max scannable, ou null.

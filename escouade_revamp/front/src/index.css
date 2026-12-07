@@ -3564,6 +3564,59 @@ button:disabled {
   color: var(--text);
 }
 
+/* Passifs de classe (fiche perso, onglet Stats). */
+.char-detail-passives {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.char-detail-passive {
+  font-size: 12.5px;
+  line-height: 1.4;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-2, #9578fc);
+  border-radius: 6px;
+  color: var(--text);
+}
+
+/* Subtilités des types d'armes (fiche perso, onglet Équipement). */
+.char-detail-traits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.char-detail-trait {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent, #e8c15a);
+  border-radius: 6px;
+}
+.char-detail-trait-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.char-detail-trait-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+
 /* Arme équipée (fiche) : nom + attaque + statut sur la même ligne. */
 .char-detail-weapon {
   display: inline-flex;

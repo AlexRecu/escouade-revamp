@@ -64,6 +64,32 @@ export function weaponLabel(weaponType: string | null | undefined): string {
 }
 
 /**
+ * Subtilité / passif mécanique d'un type d'arme (fiche perso, onglet Équipement).
+ * Ces effets sont implémentés côté moteur mais n'étaient affichés nulle part.
+ * - marteau : le multiplicateur de critique est +1 (3-8 au lieu de 2-7).
+ * - masse : repousse la cible d'une case si l'attaque touche.
+ * - lance : portée 2 + la Dextérité secondaire s'ajoute aux dégâts.
+ * - arc : portée 3 (tir à distance).
+ * - sceptre : bonus d'Intelligence effective (Résonance arcanique).
+ * - poing : le Moine peut en tenir un dans chaque main (Double poings).
+ * - bouclier : défense (pas d'attaque).
+ */
+export const WEAPON_TRAIT: Record<string, string> = {
+  marteau: 'Frappe dévastatrice : le multiplicateur de critique est +1 (3-8 au lieu de 2-7).',
+  masse: 'Écrasement : repousse la cible d\'une case si l\'attaque touche.',
+  lance: 'Portée 2 — la Dextérité secondaire s\'ajoute aux dégâts (seuil de réussite).',
+  arc: 'Portée 3 — attaque à distance.',
+  sceptre: 'Résonance arcanique : bonus d\'Intelligence effective (booste les sorts).',
+  poing: 'Le Moine peut en tenir un dans chaque main (Double poings).',
+  bouclier: 'Défense — ne fait pas de dégâts.',
+};
+
+/** Subtilité d'un type d'arme (repli vide si inconnu). */
+export function weaponTrait(weaponType: string | null | undefined): string {
+  return (weaponType && WEAPON_TRAIT[weaponType]) || '';
+}
+
+/**
  * Le personnage peut-il équiper ce type d'arme ?
  *
  * `equippableWeapons` est la liste des `weaponType` autorisés par la classe

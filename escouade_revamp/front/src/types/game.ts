@@ -86,6 +86,8 @@ export type PartyMember = {
   equippableWeapons: string[];
   /** Peut-il tenir une arme en main gauche (passif Double Armement) ? */
   canDualWield: boolean;
+  /** Passifs de classe (spécialité + passifs dérivés) — fiche perso. */
+  passives?: string[];
   /** Monstronomicon (Mage bleu) : monstres/classes étudiés. `null` sinon. */
   monstronomicon?: MonstronomiconEntry[] | null;
   /** Niveau du Monstronomicon (Mage bleu) : rang max scannable. `null` sinon. */
@@ -309,6 +311,8 @@ export type DungeonMember = {
   avatar?: string | null;
   equippableWeapons?: string[];
   canDualWield?: boolean;
+  /** Passifs de classe (spécialité + passifs dérivés) — fiche perso. */
+  passives?: string[];
   /** Niveau du Monstronomicon (Mage bleu) : rang max scannable. `null` sinon. */
   monstronomiconLevel?: number | null;
   /** Monstronomicon (Mage bleu) : monstres/classes étudiés. `null` sinon. */
