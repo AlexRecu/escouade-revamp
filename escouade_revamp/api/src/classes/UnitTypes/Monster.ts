@@ -127,6 +127,13 @@ export class Monster extends Unit {
             damage = Math.round(damage);
             resultArray.push(messageDamageMultiplier(multiplier));
             resultArray.push(`${target.name} perd ${damage}PV`);
+        } else if (!spell.mpCost) {
+            // Sorts « Ténèbres » (power null, mpCost 0) : réduit de moitié les PV
+            // de la cible (miroir de la branche Darkness de Character.useSpellFromName).
+            const multiplier = calculateDamageMultiplier(this, spell.element, target);
+            damage = Math.round((target.currentHp / 2) * multiplier);
+            resultArray.push(messageDamageMultiplier(multiplier));
+            resultArray.push(`${target.name} perd ${damage}PV`);
         }
         if (spell.status) {
             applyStatus(this, spell.status, target, roll, resultArray);
