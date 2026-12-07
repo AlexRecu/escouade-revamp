@@ -65,6 +65,7 @@ export class PhaseSystem {
             unit.tickCooldowns();
         }
         this.regenerateAp(unit);
+        this.regenerateMp(unit);
         return log;
     }
 
@@ -78,6 +79,22 @@ export class PhaseSystem {
             const hero = unit as { currentAp: number; maxAp: number };
             hero.currentAp = Math.min(hero.maxAp, hero.currentAp + 1);
         }
+    }
+
+    /**
+     * Régénère les PM d'un héros au début de son tour selon le passif de sa
+     * classe (`job.mpRegenPerTurn`) : Moine (Chi) et Mages (Absorption du
+     * mana) récupèrent 1 PM/tour. Plafonné au maximum.
+     */
+    regenerateMp(unit: Unit): void {
+        if (unit.type !== "Hero") return;
+        if (!("currentMp" in unit && "maxMp" in unit)) return;
+        // `job` n'est pas sur `Unit` (c'est une propriété de `Character`) : on
+        // passe par `unknown` pour éviter l'import circulaire PhaseSystem→Character.
+        const hero = unit as unknown as { currentMp: number; maxMp: number; job: { mpRegenPerTurn: number } };
+        const regen = hero.job.mpRegenPerTurn;
+        if (regen <= 0) return;
+        hero.currentMp = Math.min(hero.maxMp, hero.currentMp + regen);
     }
 
     /**

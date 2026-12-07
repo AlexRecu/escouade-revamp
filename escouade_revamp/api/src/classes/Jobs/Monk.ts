@@ -14,18 +14,35 @@ export class Monk extends Job {
             [
                 {
                     level: 1, skill: {
-                        name: "Concentration",
-                        formula: "target.currentMp = Math.min(target.currentMp+3,target.maxMp); resultArray.push('Il médite pour créer des particules de magie');",
-                        target: 'ally',
+                        name: "Respiration du dragon",
+                        formula: "this.currentHp += 3; this.currentMp = Math.min(this.currentMp+2, this.maxMp); resultArray.push('Il respire profondément (+3 PV, +2 PM)');",
+                        target: 'self',
                         type: "single",
                         range: 0,
-                        apCost: 3,
+                        apCost: 1,
                         mpCost: 0,
                         hpCost: 0,
                         roll: 0,
                         status: [],
                         element: "",
-                        description: "médite pour créer des particules de magie",
+                        description: "respire profondément pour restaurer ses forces",
+                        move: 0
+                    }
+                },
+                {
+                    level: 3, skill: {
+                        name: "Pas du moine",
+                        formula: "this.moveTowards(target.position, 2, allUnits); resultArray.push('Il se repositionne avec grâce');",
+                        target: 'enemy',
+                        type: "single",
+                        range: 0,
+                        apCost: 1,
+                        mpCost: 0,
+                        hpCost: 0,
+                        roll: 0,
+                        status: [],
+                        element: "",
+                        description: "se déplace avec grâce vers la cible",
                         move: 0
                     }
                 },
@@ -379,10 +396,18 @@ export class Monk extends Job {
         );
     };
 
+    /**
+     * Chi : le Moine se concentre constamment et récupère 1 PM à chaque tour
+     * de combat (passif de base, conservé après évolution).
+     */
+    get mpRegenPerTurn(): number {
+        return 1;
+    }
+
     protected initStats(): Statistics {
         return {
-            strength: 4,
-            dexterity: 1,
+            strength: 3,
+            dexterity: 2,
             endurance: 2,
             intelligence: 0,
             mana: 1,

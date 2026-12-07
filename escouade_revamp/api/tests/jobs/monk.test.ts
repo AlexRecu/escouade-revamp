@@ -3,7 +3,11 @@ import { Monster } from "../../src/classes/UnitTypes/Monster";
 import { Unit } from "../../src/classes/UnitTypes/Unit";
 import { Skill } from "../../src/classes/Types";
 import { Monk } from "../../src/classes/Jobs/Monk";
-import { Weapon, Knuckles} from "../../src/classes/Items/Weapon";
+import { WhiteMage } from "../../src/classes/Jobs/WhiteMage";
+import { RedMage } from "../../src/classes/Jobs/RedMage";
+import { BlackMage } from "../../src/classes/Jobs/BlackMage";
+import { Warrior } from "../../src/classes/Jobs/Warrior";
+import { Weapon, Knuckles, Hammer } from "../../src/classes/Items/Weapon";
 
 describe("Monk Class Tests", () => {
     let monk: Character;
@@ -17,7 +21,8 @@ describe("Monk Class Tests", () => {
     });
 
     test("Monk initializes with correct stats", () => {
-        expect(monk.stats.strength).toBe(4);
+        expect(monk.stats.strength).toBe(3);
+        expect(monk.stats.dexterity).toBe(2);
         expect(monk.stats.endurance).toBe(2);
         expect(monk.currentAp).toBe(10);
     });
@@ -26,16 +31,60 @@ describe("Monk Class Tests", () => {
         monk.job.jobLevel = 1;
         const abilities: Omit<Skill, "formula">[] = monk.getAvailableAbilities();
         expect(abilities.length).toBe(1);
-        expect(abilities[0].name).toBe("Concentration");
+        expect(abilities[0].name).toBe("Respiration du dragon");
+
+        monk.job.jobLevel = 3;
+        const lvl3: Omit<Skill, "formula">[] = monk.getAvailableAbilities();
+        expect(lvl3.some(skill => skill.name === "Pas du moine")).toBe(true);
 
         monk.job.jobLevel = 7;
         const newAbilities: Omit<Skill, "formula">[] = monk.getAvailableAbilities();
         expect(newAbilities.some(skill => skill.name === "Mantra")).toBe(true);
     });
 
-    test("Skill Concentration restores MP", () => {
-        monk.useAbilityByName("Concentration", [monk]);
-        expect(monk.currentMp).toBe(Math.min(13, monk.maxMp));
+    test("Skill Respiration du dragon heals HP and restores MP", () => {
+        monk.currentHp = 5;
+        monk.currentMp = 5;
+        monk.useAbilityByName("Respiration du dragon", [monk]);
+        expect(monk.currentHp).toBe(8);
+        expect(monk.currentMp).toBe(Math.min(7, monk.maxMp));
+    });
+
+    test("Monk regenerates 1 MP per turn (Chi)", () => {
+        expect(monk.job.mpRegenPerTurn).toBe(1);
+    });
+
+    test("Monk can dual-wield poings (two fists)", () => {
+        // Main droite = poing (déjà équipée dans beforeEach).
+        const fistL = new Knuckles("2", "Bandage G", "", 0, 0, 2, "");
+        monk.equipLeftHand(fistL);
+        expect(monk.canHoldSecondWeapon()).toBe(true);
+        // Vrai dual-wield : l'attaque frappe avec les DEUX poings (2 messages).
+        enemy.currentHp = 100; enemy.maxHp = 100;
+        const log = monk.attack(enemy, 3, 0);
+        const hits = log.filter(l => l.includes("attaque") && l.includes("avec")).length;
+        expect(hits).toBe(2);
+    });
+
+    test("Monk cannot dual-wield a non-fist weapon in the left hand", () => {
+        // Main droite = poing. Tenter de mettre un marteau en main gauche :
+        // le marteau remplace le poing (pas de double armement hors poings).
+        const hammer = new Hammer("3", "Marteau", "", 0, 0, 3, "");
+        monk.equipLeftHand(hammer);
+        expect(monk.canHoldSecondWeapon()).toBe(false);
+        // Une seule arme : une seule frappe.
+        enemy.currentHp = 100; enemy.maxHp = 100;
+        const log = monk.attack(enemy, 3, 0);
+        const hits = log.filter(l => l.includes("attaque") && l.includes("avec")).length;
+        expect(hits).toBe(1);
+    });
+
+    test("Mages regenerate 1 MP per turn (Absorption du mana)", () => {
+        expect(new WhiteMage().mpRegenPerTurn).toBe(1);
+        expect(new RedMage().mpRegenPerTurn).toBe(1);
+        expect(new BlackMage().mpRegenPerTurn).toBe(1);
+        // Les autres classes n'ont pas de régénération PM.
+        expect(new Warrior().mpRegenPerTurn).toBe(0);
     });
 
     test("Skill Frappe Chi deals correct damage", () => {
@@ -66,7 +115,7 @@ describe("Monk Class Tests", () => {
     });
 
     test("Skill Ruée de coups performs two attacks", () => {
-        enemy.currentHp = 40;
+        enemy.currentHp = 30;
         const log = monk.useAbilityByName("Ruée de coups", [enemy]);
         expect(log).toContain("TestMonk utilise Ruée de coups sur "+enemy.name);
         expect(enemy.currentHp).toBe(0);

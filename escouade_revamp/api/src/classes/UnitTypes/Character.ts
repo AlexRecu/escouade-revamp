@@ -431,6 +431,20 @@ export class Character extends Unit {
     }
 
     /**
+     * Peut-il tenir une 2e arme en main gauche **dans sa situation actuelle** ?
+     * - Chevalier Noir (Double Armement) : toujours.
+     * - Moine (Double poings) : s'il porte déjà un poing (main droite ou gauche).
+     * Utilisé par les sérialiseurs pour activer le bouton « Main G » du front.
+     */
+    canHoldSecondWeapon(): boolean {
+        if ((this.job.specialAbility ?? "").startsWith("Double Armement")) return true;
+        if (this.job.baseName === "Moine") {
+            return this.rightHand?.weaponType === "poing" || this.leftHand?.weaponType === "poing";
+        }
+        return false;
+    }
+
+    /**
      * Permet de s'équiper de l'arme choisie en main gauche
      * 
      * @param weapon null si déséquipé
@@ -439,11 +453,15 @@ export class Character extends Unit {
         if (this.job.weapons.some((equipable) => weapon?.weaponType === equipable) || weapon === null) {
             const prevRight = this.rightHand;
             const prevLeft = this.leftHand;
-            if (this.rightHand && this.job.specialAbility.startsWith("Double Armement")) {
-                // Double Armement : on peut tenir une arme en main droite ET une en main gauche
+            // Double Armement (Chevalier Noir) : 2 armes quel qu'en soit le type.
+            // Double poings (Moine) : 2 poings uniquement (sa classe d'arts martiaux).
+            const canDualWield = this.job.specialAbility.startsWith("Double Armement") ||
+                (this.job.baseName === "Moine" && this.rightHand?.weaponType === "poing" && weapon?.weaponType === "poing");
+            if (this.rightHand && canDualWield) {
+                // On peut tenir une arme en main droite ET une en main gauche
                 this.leftHand = weapon;
             } else if (this.rightHand) {
-                // Sans Double Armement : une seule arme, on la déplace en main gauche
+                // Une seule arme : on la déplace en main gauche
                 this.leftHand = weapon;
                 this.rightHand = null;
             } else {

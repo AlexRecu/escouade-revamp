@@ -116,9 +116,10 @@ export class HubSerializer {
     return demons;
   }
 
-  /** Le personnage peut-il tenir une arme en main gauche (passif Double Armement) ? */
+  /** Le personnage peut-il tenir une arme en main gauche (Double Armement ou
+   *  Double poings du Moine) ? Délègue à `Character.canHoldSecondWeapon`. */
   static canDualWield(member: Character): boolean {
-    return (member.job.specialAbility ?? "").startsWith("Double Armement");
+    return member.canHoldSecondWeapon();
   }
 
   /**

@@ -183,6 +183,14 @@ export class RedMage extends Job {
         );
     }
 
+    /**
+     * Absorption du mana : le mage absorbe le mana environnant et récupère
+     * 1 PM à chaque tour de combat.
+     */
+    get mpRegenPerTurn(): number {
+        return 1;
+    }
+
     protected initStats(): Statistics {
         return {
             strength: 1,

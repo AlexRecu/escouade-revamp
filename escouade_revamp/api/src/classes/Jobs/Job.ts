@@ -77,5 +77,13 @@ export abstract class Job {
             .map(spell => spell.spell);
     }
 
+    /**
+     * PM régénérés automatiquement au début de chaque tour de combat.
+     * 0 par défaut ; surchargé par les classes qui ont un passif de
+     * régénération (Moine = Chi, Mages = Absorption du mana).
+     */
+    get mpRegenPerTurn(): number {
+        return 0;
+    }
 
 };
