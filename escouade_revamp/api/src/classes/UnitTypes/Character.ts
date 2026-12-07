@@ -178,7 +178,7 @@ export class Character extends Unit {
             // lieu de 2-7) — la frappe lourde est dévastatrice quand elle touche.
             const critMult = weapon.weaponType === 'marteau' ? critRoll + 1 : critRoll;
             damage *= critMult;
-            resultArray.push(`COUP CRITIQUE ! (D6 = ${critRoll}) Dégats x${critMult}!`);
+            resultArray.push(`COUP CRITIQUE ! (D6+1 = ${critRoll}) Dégats x${critMult}!`);
         }
 
         // Mode Berserk (Chevalier Noir) : chaque marqueur demonToken ajoute
@@ -313,7 +313,7 @@ export class Character extends Unit {
                         if (roll >= this.calculateCritThreshold()) {
                             const critMultiplier = (critRoll + 2) / 2;
                             damage = damage * critMultiplier;
-                            resultArray.push(`COUP CRITIQUE ! (D6 = ${critRoll}) Dégats x${critMultiplier}!`);
+                            resultArray.push(`COUP CRITIQUE ! (D6+1 = ${critRoll}) Dégats x${critMultiplier}!`);
                         }
                         resultArray.push(messageDamageMultiplier(damageMultiplier));
                         damage = Math.round(damage);
