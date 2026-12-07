@@ -534,7 +534,7 @@ export class ExplorationSessionService {
         session.activeChest = undefined;
         await this.persistAll(session);
         return {
-          logs: [`Vous descendez à l'étage ${session.currentFloor + 1}.`],
+          logs: [`Vous montez à l'étage ${session.currentFloor + 1}.`],
           state: this.serialize(session),
         };
       }
