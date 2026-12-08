@@ -4,6 +4,8 @@ import { Character } from "../../src/classes/UnitTypes/Character";
 import { Warrior } from "../../src/classes/Jobs/Warrior";
 import { QuestSystem } from "../../src/classes/Progression/QuestSystem";
 import { ExplorationSessionService } from "../../src/services/dungeon/ExplorationSessionService";
+import { DungeonBuilder } from "../../src/services/dungeon/DungeonBuilder";
+import { ExplorationPersistence } from "../../src/services/dungeon/ExplorationPersistence";
 import { HubSerializer } from "../../src/services/Hub/HubSerializer";
 import { ChestService } from "../../src/services/dungeon/ChestService";
 
@@ -23,14 +25,14 @@ function makeWarrior(): Character {
 async function buildLakeSession(): Promise<any> {
   const party = new Party("p", [makeWarrior()], { row: 7, col: 7 });
   const questSystem = new QuestSystem();
-  const session = await (ExplorationSessionService as any).buildSession(party, questSystem, "Dungeon_Lake");
+  const session = await DungeonBuilder.buildSession(party, questSystem, "Dungeon_Lake");
   return session;
 }
 
 /** Enregistre la session sous `key` et neutralise la persistance (pas de DB). */
 function registerSession(session: any, key: string): void {
   (ExplorationSessionService as any).sessions.set(key, session);
-  (ExplorationSessionService as any).persist = async () => {};
+  (ExplorationPersistence as any).persist = async () => {};
 }
 
 /** Mocke Math.random pour un roll déterministe. */
@@ -47,7 +49,7 @@ describe("Pêche au Lac de Qual-Chen", () => {
   test("On ne peut pêcher que sur le lac", async () => {
     // Session de tour (biome Tower) → la pêche est refusée.
     const party = new Party("p", [makeWarrior()], { row: 7, col: 7 });
-    const session = await (ExplorationSessionService as any).buildSession(party, new QuestSystem(), "Dungeon_Tower");
+    const session = await DungeonBuilder.buildSession(party, new QuestSystem(), "Dungeon_Tower");
     registerSession(session, "k_tower");
 
     const result = await ExplorationSessionService.fish("k_tower");

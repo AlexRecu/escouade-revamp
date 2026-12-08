@@ -165,10 +165,10 @@ describe("onEnterZone — étape goTo + récompense", () => {
 });
 
 describe("assertLakeAccess — accès au Lac de Qual-Chen", () => {
-  const { ExplorationSessionService } = require("../../src/services/dungeon/ExplorationSessionService");
+  const { DungeonBuilder } = require("../../src/services/dungeon/DungeonBuilder");
   const { QuestItemFactory } = require("../../src/services/factory/QuestItemFactory");
   const assertLakeAccess = (party: Party, dungeonId: string) =>
-    (ExplorationSessionService as any).assertLakeAccess(party, dungeonId);
+    DungeonBuilder.assertLakeAccess(party, dungeonId);
 
   test("sans Embarcation, l'accès au lac est bloqué", async () => {
     const party = new Party("p1", [], { row: 7, col: 7 });

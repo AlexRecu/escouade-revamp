@@ -10,6 +10,8 @@ import { QuestItemFactory } from "../../src/services/factory/QuestItemFactory";
 import { WorldLoader } from "../../src/services/factory/WorldLoader";
 import { Dungeon } from "../../src/classes/World/Dungeon";
 import { ExplorationSessionService } from "../../src/services/dungeon/ExplorationSessionService";
+import { DungeonBuilder } from "../../src/services/dungeon/DungeonBuilder";
+import { ExplorationPersistence } from "../../src/services/dungeon/ExplorationPersistence";
 
 /**
  * Tests de la porte de sang & rituel Zeromus (Phase D).
@@ -195,14 +197,14 @@ describe("Phase D — Ancrage de la porte de sang dans le monde", () => {
 async function buildCaveSession(): Promise<any> {
   const party = new Party("p", [makeWarrior()], { row: 7, col: 7 });
   const questSystem = new QuestSystem();
-  return (ExplorationSessionService as any).buildSession(party, questSystem, "Dungeon_Cave");
+  return DungeonBuilder.buildSession(party, questSystem, "Dungeon_Cave");
 }
 
 /** Construit une session de tour (biome sans porte de sang). */
 async function buildTowerSession(): Promise<any> {
   const party = new Party("p", [makeWarrior()], { row: 7, col: 7 });
   const questSystem = new QuestSystem();
-  return (ExplorationSessionService as any).buildSession(party, questSystem, "Dungeon_Tower");
+  return DungeonBuilder.buildSession(party, questSystem, "Dungeon_Tower");
 }
 
 /** Trouve la porte de sang (case bloquée avec un démon ancré) sur l'étage. */
@@ -240,7 +242,7 @@ describe("Phase D — Porte de sang : ancrage (flux live)", () => {
     expect(`${door.row},${door.col}`).not.toEqual(`${last.startTile.row},${last.startTile.col}`);
     expect(`${door.row},${door.col}`).not.toEqual(`${last.endTile.row},${last.endTile.col}`);
     // Le rituel + le combat restent optionnels : la porte ne coupe pas la sortie.
-    expect((ExplorationSessionService as any).blocksExit(last, door)).toBe(false);
+    expect(DungeonBuilder.blocksExit(last, door)).toBe(false);
   });
 
   test("Pas de porte de sang dans un autre biome (Tour)", async () => {
@@ -254,7 +256,7 @@ describe("Phase D — Porte de sang : ancrage (flux live)", () => {
     const session = await buildCaveSession();
     const last = session.dungeon.levels[session.dungeon.levels.length - 1];
     const door = findBloodDoor(last)!;
-    expect((ExplorationSessionService as any).isWalkable(last, door)).toBe(false);
+    expect(DungeonBuilder.isWalkable(last, door)).toBe(false);
   });
 });
 
@@ -262,7 +264,7 @@ describe("Phase D — Rituel de la porte de sang (flux live)", () => {
   // `performBloodRitual` appelle `persistAll` (DB) : on le neutralise pour
   // tester la logique pure (consommation + déblocage + révélation).
   beforeEach(() => {
-    (ExplorationSessionService as any).persistAll = async () => {};
+    (ExplorationPersistence as any).persistAll = async () => {};
   });
 
   /** Session de caverne + équipe positionnée sur une case adjacente à la porte. */
@@ -295,7 +297,7 @@ describe("Phase D — Rituel de la porte de sang (flux live)", () => {
     expect(session.party.bag.some((i: any) => i.name === "Cœur de sang")).toBe(false);
     // La porte est débloquée et praticable.
     expect(last.isBlocked(door)).toBe(false);
-    expect((ExplorationSessionService as any).isWalkable(last, door)).toBe(true);
+    expect(DungeonBuilder.isWalkable(last, door)).toBe(true);
     // Le log mentionne l'ouverture.
     expect(result.logs.join(" ")).toMatch(/porte de sang s'ouvre/i);
     // Zeromus est révélé (champ `demon` de la sérialisation).

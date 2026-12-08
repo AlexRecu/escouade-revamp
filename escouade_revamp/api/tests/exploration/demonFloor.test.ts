@@ -3,7 +3,7 @@ import { Party } from "../../src/classes/Exploration/Party";
 import { Character } from "../../src/classes/UnitTypes/Character";
 import { Warrior } from "../../src/classes/Jobs/Warrior";
 import { QuestSystem } from "../../src/classes/Progression/QuestSystem";
-import { ExplorationSessionService } from "../../src/services/dungeon/ExplorationSessionService";
+import { DungeonBuilder } from "../../src/services/dungeon/DungeonBuilder";
 
 /**
  * Test de régression : le **démon de zone** doit être ancré sur le **dernier
@@ -23,8 +23,7 @@ function makeWarrior(): Character {
 async function buildTowerSession(): Promise<any> {
   const party = new Party("p", [makeWarrior()], { row: 7, col: 7 });
   const questSystem = new QuestSystem();
-  // `buildSession` est privée : on y accède via un cast pour tester le flux live.
-  return (ExplorationSessionService as any).buildSession(party, questSystem, "Dungeon_Tower");
+  return DungeonBuilder.buildSession(party, questSystem, "Dungeon_Tower");
 }
 
 describe("Démon de zone — ancrage sur le dernier étage (flux live)", () => {
@@ -64,7 +63,7 @@ describe("Démon de zone — ancrage sur le dernier étage (flux live)", () => {
     const levels = session.dungeon.levels;
     const last = levels[levels.length - 1];
     const se = last.specialEncounters.find((s: any) => s.demonName === "Bélias, le Titan")!;
-    expect((ExplorationSessionService as any).blocksExit(last, se.position)).toBe(false);
+    expect(DungeonBuilder.blocksExit(last, se.position)).toBe(false);
   });
 
   test("blocksExit détecte une case qui coupe le chemin de la sortie", () => {
@@ -75,10 +74,10 @@ describe("Démon de zone — ancrage sur le dernier étage (flux live)", () => {
       startTile: { row: 0, col: 0 },
       endTile: { row: 0, col: 4 },
     } as any;
-    expect((ExplorationSessionService as any).blocksExit(zone, { row: 0, col: 2 })).toBe(true);
+    expect(DungeonBuilder.blocksExit(zone, { row: 0, col: 2 })).toBe(true);
     // La case de départ / la sortie sont considérées comme bloquantes.
-    expect((ExplorationSessionService as any).blocksExit(zone, { row: 0, col: 0 })).toBe(true);
-    expect((ExplorationSessionService as any).blocksExit(zone, { row: 0, col: 4 })).toBe(true);
+    expect(DungeonBuilder.blocksExit(zone, { row: 0, col: 0 })).toBe(true);
+    expect(DungeonBuilder.blocksExit(zone, { row: 0, col: 4 })).toBe(true);
   });
 
   test("blocksExit est false si un chemin de contournement existe", () => {
@@ -92,6 +91,6 @@ describe("Démon de zone — ancrage sur le dernier étage (flux live)", () => {
       startTile: { row: 0, col: 0 },
       endTile: { row: 1, col: 2 },
     } as any;
-    expect((ExplorationSessionService as any).blocksExit(zone, { row: 0, col: 1 })).toBe(false);
+    expect(DungeonBuilder.blocksExit(zone, { row: 0, col: 1 })).toBe(false);
   });
 });
