@@ -201,6 +201,11 @@ export class Character extends Unit {
         if (((mainStat + roll + bonus) - weapon.weaponStat) * this.accuracyModifier >= 0 || this.status.some(status => status.name === 'No roll')) {
             let damage = this.calculateDamage(weapon, bonus, roll, critRoll, target, resultArray);
             const actualDamage = target.applyDamage(damage, resultArray);
+            // Feedback d'efficacité élémentaire (résistance / faiblesse / immunité),
+            // aligné sur les sorts : le multiplicateur est déjà appliqué dans
+            // `calculateDamage`, on n'affiche que le message (vide si neutre).
+            const effMessage = messageDamageMultiplier(calculateDamageMultiplier(this, weapon.element, target));
+            if (effMessage) resultArray.push(effMessage);
             resultArray.push(`${target.name} perd ${actualDamage}PV`);
             if (!target.isDead()) {
                 if (weapon.status && weapon.status.chance && Math.random() * 10 <= weapon.status.chance) {

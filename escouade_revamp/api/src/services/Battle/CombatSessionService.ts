@@ -253,6 +253,9 @@ export interface PendingLevelUpView {
   newSkills?: string[];
   /** Sorts débloqués par cette montée (diff avant/après `jobLevel`). */
   newSpells?: string[];
+  /** Évolutions de classe **disponibles** pour ce personnage (niveau requis
+   *  atteint, pas encore évolué) : le front propose le choix d'évolution. */
+  evolutions?: { name: string; specialAbility: string }[];
 }
 
 /**
@@ -662,9 +665,13 @@ export class CombatSessionService {
         // Marque les monstres comme vus (bestiaire).
         defeated.forEach((m) => exploration.party.markMonsterSeen(m.name));
         // Quêtes de chasse : tracke les kills + distribue les paliers d'XP.
-        logs.push(...HuntQuestService.recordKills(exploration.party, defeated));
+        // Les montées de palier sont **reportées** (comme le butin) : elles
+        // rejoignent `pendingLevelUps` pour l'écran de choix de stat.
+        const hunt = HuntQuestService.recordKills(exploration.party, defeated);
+        logs.push(...hunt.logs);
         // Montées reportées (stat = null) → à choisir par le joueur.
-        const pending = loot.levelUps.filter((lu) => lu.stat === null);
+        // Butin de combat + paliers de quête de chasse (les deux reportés).
+        const pending = [...loot.levelUps, ...hunt.levelUps].filter((lu) => lu.stat === null);
         if (pending.length > 0) {
           pendingLevelUps = pending.map((lu) => {
             const c = lu.character;
@@ -672,12 +679,16 @@ export class CombatSessionService {
             const beforeSpells = spellsBefore.get(c.id) ?? new Set<string>();
             const newSkills = c.job.getAvailableAbilities().map((s) => s.name).filter((n) => !beforeSkills.has(n));
             const newSpells = c.job.getAvailableSpells().filter((n) => !beforeSpells.has(n));
+            // Évolutions de classe débloquées par cette montée (niveau requis
+            // atteint, pas encore évolué) : le front propose le choix.
+            const evolutions = c.availableEvolutions().map((e) => ({ name: e.name, specialAbility: e.specialAbility }));
             return {
               characterId: c.id,
               name: c.name,
               level: c.characterLevel,
               ...(newSkills.length > 0 ? { newSkills } : {}),
               ...(newSpells.length > 0 ? { newSpells } : {}),
+              ...(evolutions.length > 0 ? { evolutions } : {}),
             };
           });
           // On **conserve** la session : `submitStatChoices` appliquera les
@@ -862,7 +873,7 @@ export class CombatSessionService {
    * @param choices Tableau de `{ characterId, stat }` (un par montée reportée).
    * @returns l'état d'exploration mis à jour + les logs.
    */
-  static async submitStatChoices(sessionKey: string, choices: { characterId: string; stat: keyof import("../../classes/Types").Statistics }[]): Promise<{ state: any; logs: string[]; exited?: boolean }> {
+  static async submitStatChoices(sessionKey: string, choices: { characterId: string; stat: keyof import("../../classes/Types").Statistics; evolution?: string }[]): Promise<{ state: any; logs: string[]; exited?: boolean }> {
     const session = this.sessions.get(sessionKey);
     if (!session) throw new Error("Aucun combat en cours.");
     const { exploration } = session;
@@ -872,6 +883,8 @@ export class CombatSessionService {
     // même characterId) : on consomme les entrées une à une pour ne pas
     // appliquer deux fois la même montée.
     const consumed = new Set<number>();
+    // Une évolution est choisie **une fois** par personnage (pas par montée).
+    const evolved = new Set<string>();
 
     choices.forEach((choice) => {
       const idx = pending.findIndex((p, i) => p.characterId === choice.characterId && !consumed.has(i));
@@ -881,6 +894,16 @@ export class CombatSessionService {
       if (!character) return;
       LootEngine.applyPendingStat(character, choice.stat);
       logs.push(`${character.name} gagne +1 ${choice.stat} (niveau ${character.characterLevel}).`);
+      // Choix d'évolution de classe (optionnel, une fois par personnage) :
+      // appliqué après la stat, si le joueur a sélectionné une évolution.
+      if (choice.evolution && !evolved.has(choice.characterId)) {
+        evolved.add(choice.characterId);
+        try {
+          logs.push(...character.evolveTo(choice.evolution));
+        } catch (err: any) {
+          logs.push(`Évolution refusée : ${err?.message ?? "erreur inconnue"}`);
+        }
+      }
     });
 
     // **Re-détection de la case** (comme dans applyEnd) : le combat s'est

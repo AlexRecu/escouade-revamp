@@ -557,11 +557,11 @@ export const initializeSocket = (io: Server) => {
     });
     // Choix des stats de montée de niveau (après l'écran de choix du front).
     // Applique les stats choisies et renvoie l'état d'exploration.
-    socket.on('combat:submitStats', (data: { choices: { characterId: string; stat: string }[] }) =>
+    socket.on('combat:submitStats', (data: { choices: { characterId: string; stat: string; evolution?: string }[] }) =>
       replyExploration(async () => {
         const result = await CombatSessionService.submitStatChoices(
           explorationKey(),
-          (data.choices ?? []).map((c) => ({ characterId: c.characterId, stat: c.stat as any }))
+          (data.choices ?? []).map((c) => ({ characterId: c.characterId, stat: c.stat as any, evolution: c.evolution }))
         );
         return result;
       }, currentRoomId() !== null)

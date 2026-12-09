@@ -124,8 +124,9 @@ export const combatAiStep = (): void => { socket?.emit('combat:aiStep', {}); };
 export const combatFlee = (): void => { socket?.emit('combat:flee', {}); };
 /** Fin de combat : le serveur applique le butin / la défaite et renvoie l'état d'exploration. */
 export const combatEnd = (): void => { socket?.emit('combat:end', {}); };
-/** Soumet les stats choisies pour les montées de niveau reportées. */
-export const combatSubmitStats = (choices: { characterId: string; stat: string }[]): void => {
+/** Soumet les stats choisies (et l'évolution éventuelle) pour les montées
+ *  de niveau reportées. */
+export const combatSubmitStats = (choices: { characterId: string; stat: string; evolution?: string }[]): void => {
   socket?.emit('combat:submitStats', { choices });
 };
 
@@ -177,6 +178,8 @@ export type PendingLevelUp = {
   newSkills?: string[];
   /** Sorts débloqués par cette montée (diff avant/après). */
   newSpells?: string[];
+  /** Évolutions de classe disponibles (niveau requis atteint, pas encore évolué). */
+  evolutions?: { name: string; specialAbility: string }[];
 };
 
 /** Émis après une victoire avec montée de niveau : les montées reportées

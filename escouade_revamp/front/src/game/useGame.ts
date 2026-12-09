@@ -118,8 +118,9 @@ export type GameActions = {
   combatEnd: () => void;
   /** Valide la fin du combat (quitte l'écran de relecture → exploration). */
   confirmCombatEnd: () => void;
-  /** Soumet les stats choisies pour les montées de niveau reportées. */
-  combatSubmitStats: (choices: { characterId: string; stat: string }[]) => void;
+  /** Soumet les stats choisies (+ évolution éventuelle) pour les montées
+   *  de niveau reportées. */
+  combatSubmitStats: (choices: { characterId: string; stat: string; evolution?: string }[]) => void;
   // Lobby de parties (multi-joueurs).
   partyList: () => void;
   partyCreate: (opts: { name?: string; isPublic?: boolean; maxPlayers?: number }) => void;

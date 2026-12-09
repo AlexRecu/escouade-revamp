@@ -3126,6 +3126,48 @@ button:disabled {
 .stat-choice-learned-item.spell {
   color: var(--accent-2, #7c5cff);
 }
+.stat-choice-evolution {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  background: rgba(124, 92, 255, 0.12);
+  border: 1px solid rgba(124, 92, 255, 0.4);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.stat-choice-evolution-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--accent-2, #7c5cff);
+}
+.stat-choice-evolution-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stat-choice-evolution-btn {
+  padding: 3px 10px;
+  background: var(--bg-panel-2, rgba(255, 255, 255, 0.06));
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  color: inherit;
+  cursor: pointer;
+  transition: filter 0.12s, border-color 0.12s;
+}
+.stat-choice-evolution-btn:hover {
+  filter: brightness(1.15);
+}
+.stat-choice-evolution-btn.active {
+  border-color: var(--accent-2, #7c5cff);
+  background: rgba(124, 92, 255, 0.25);
+}
 .stat-choice-submit {
   display: block;
   width: 100%;

@@ -8,8 +8,9 @@ type Props = {
   levelUps: PendingLevelUp[];
   /** Membres fusionnés (stats/PV/MP à jour) pour afficher les valeurs courantes. */
   members: PartyMember[];
-  /** Soumet les stats choisies (une par montée). */
-  onSubmit: (choices: { characterId: string; stat: string }[]) => void;
+  /** Soumet les stats choisies (une par montée) + l'évolution éventuelle
+   *  (une par personnage, portée sur la 1re montée de ce personnage). */
+  onSubmit: (choices: { characterId: string; stat: string; evolution?: string }[]) => void;
 };
 
 /**
@@ -36,6 +37,17 @@ const STAT_META: { key: keyof Statistics; label: string; short: string; desc: st
 export default function StatChoiceModal({ levelUps, members, onSubmit }: Props) {
   // Choix par montée : clé = index de la montée, valeur = stat choisie.
   const [choices, setChoices] = useState<Record<number, keyof Statistics | null>>({});
+  // Choix d'évolution par personnage : clé = characterId, valeur = nom de
+  // l'évolution choisie (ou null = pas d'évolution). Une seule évolution par
+  // personnage, donc on ne la propose que sur la 1re montée de ce personnage.
+  const [evolutionChoices, setEvolutionChoices] = useState<Record<string, string | null>>({});
+
+  // Indices des montées qui sont la 1re de leur personnage (pour y afficher
+  // le choix d'évolution une seule fois).
+  const firstIndexByChar = new Map<string, number>();
+  levelUps.forEach((lu, i) => {
+    if (!firstIndexByChar.has(lu.characterId)) firstIndexByChar.set(lu.characterId, i);
+  });
 
   const allChosen = levelUps.every((_, i) => choices[i] != null);
 
@@ -43,13 +55,22 @@ export default function StatChoiceModal({ levelUps, members, onSubmit }: Props) 
     setChoices((prev) => ({ ...prev, [index]: stat }));
   };
 
+  const pickEvolution = (characterId: string, name: string | null) => {
+    setEvolutionChoices((prev) => ({ ...prev, [characterId]: name }));
+  };
+
   const submit = () => {
     if (!allChosen) return;
     onSubmit(
-      levelUps.map((lu, i) => ({
-        characterId: lu.characterId,
-        stat: choices[i] as string,
-      }))
+      levelUps.map((lu, i) => {
+        const isFirst = firstIndexByChar.get(lu.characterId) === i;
+        const evolution = isFirst ? evolutionChoices[lu.characterId] : undefined;
+        return {
+          characterId: lu.characterId,
+          stat: choices[i] as string,
+          ...(evolution ? { evolution } : {}),
+        };
+      })
     );
   };
 
@@ -112,6 +133,38 @@ export default function StatChoiceModal({ levelUps, members, onSubmit }: Props) 
                   </span>
                 </div>
               )}
+
+              {/* Choix d'évolution de classe (une seule fois par personnage,
+                  affiché sur la 1re montée) : le joueur peut évoluer ou non. */}
+              {firstIndexByChar.get(lu.characterId) === i && lu.evolutions?.length ? (
+                <div className="stat-choice-evolution">
+                  <span className="stat-choice-evolution-label">
+                    <Icon k="skill" size={14} /> Évolution de classe :
+                  </span>
+                  <div className="stat-choice-evolution-list">
+                    {lu.evolutions.map((e) => (
+                      <button
+                        key={e.name}
+                        type="button"
+                        className={`stat-choice-evolution-btn ${evolutionChoices[lu.characterId] === e.name ? 'active' : ''}`}
+                        title={e.specialAbility}
+                        onClick={() =>
+                          pickEvolution(lu.characterId, evolutionChoices[lu.characterId] === e.name ? null : e.name)
+                        }
+                      >
+                        {e.name}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className={`stat-choice-evolution-btn ${evolutionChoices[lu.characterId] == null ? 'active' : ''}`}
+                      onClick={() => pickEvolution(lu.characterId, null)}
+                    >
+                      Aucune
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
               {/* Grille des 7 stats avec valeurs courantes + aperçu. */}
               <div className="stat-choice-grid">

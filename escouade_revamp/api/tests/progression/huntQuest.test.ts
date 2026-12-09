@@ -108,11 +108,28 @@ describe("HuntQuestService.recordKills — tracking + paliers", () => {
     party.huntQuests.push(makeHunt({ family: "Frelon", rank: 1, monsters: ["Frelon"], totalKills: 10, xpPerKill: 10 }));
 
     const xpBefore = w1.currentXp;
-    const logs = HuntQuestService.recordKills(party, [makeMonster("Frelon", 1, 15)]);
+    const { logs } = HuntQuestService.recordKills(party, [makeMonster("Frelon", 1, 15)]);
     expect(party.huntQuests[0].milestonesReached).toContain(1);
     expect(w1.currentXp - xpBefore).toBe(10);
     expect(w2.currentXp).toBe(10); // le 2e membre aussi
     expect(logs.some((l) => l.includes("palier 10%"))).toBe(true);
+  });
+
+  test("les montées de palier sont reportées (pas de stat auto-allocée)", () => {
+    const w1 = makeWarrior("w1", "Guerrier");
+    const party = new Party("p1", [w1], { row: 7, col: 7 });
+    // totalKills 1 → palier 1 au 1er kill. xpPerKill 100 → 100 XP = 1 montée
+    // de niveau (seuil niveau 2 = 100 XP). La stat doit être **reportée**
+    // (stat = null), pas auto-allocée en endurance.
+    party.huntQuests.push(makeHunt({ family: "Frelon", rank: 1, monsters: ["Frelon"], totalKills: 1, xpPerKill: 100 }));
+
+    const enduBefore = w1.stats.endurance;
+    const { levelUps } = HuntQuestService.recordKills(party, [makeMonster("Frelon", 1, 15)]);
+    expect(w1.characterLevel).toBe(2);
+    expect(w1.stats.endurance).toBe(enduBefore); // pas de +1 endurance auto
+    expect(levelUps).toHaveLength(1);
+    expect(levelUps[0].character).toBe(w1);
+    expect(levelUps[0].stat).toBeNull();
   });
 
   test("la quête est terminée et retirée quand totalKills est atteint", () => {

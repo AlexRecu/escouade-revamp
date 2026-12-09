@@ -65,8 +65,10 @@ export function applyStatus(user: Unit, status: Status, target: Unit, roll: numb
                 if (index !== -1) {
                     target.status[index].nbTurnEffect = status.nbTurnEffect;
                 } else {
-                    target.status.push({ name: status.name, statusType: status.statusType, counterItem: status.counterItem, nbTurnEffect: status.nbTurnEffect });
-                }
+                    target.status.push({ name: status.name, statusType: status.statusType, counterItem: status.counterItem, nbTurnEffect: status.nbTurnEffect });                    // Log d'application (les statuts sans case dédiée — Paralysie,
+                    // Sommeil, Confusion, Poison… — n'émettaient aucun message,
+                    // d'où un malus "invisible" dans le journal du narrateur).
+                    resultArray.push(`${target.name} est affecté par ${status.name}.`);                }
             }
         }
     } else {

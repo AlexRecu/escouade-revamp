@@ -203,7 +203,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
   // Icône d'un statut (pour l'affichage sur le token) : clé d'icône pixel-art.
   const statusIcon = (name: string): { k: string; emoji: string } => {
     const n = name.toLowerCase();
-    if (n.includes('étourdi') || n.includes('stun')) return { k: 'stun', emoji: '💫' };
+    if (n.includes('étourdi') || n.includes('stun') || n.includes('paralys')) return { k: 'stun', emoji: '💫' };
     if (n.includes('endormi') || n.includes('sleep')) return { k: 'sleep', emoji: '😴' };
     if (n.includes('confus')) return { k: 'confusion', emoji: '💫' };
     if (n.includes('dissipation')) return { k: 'dispel', emoji: '🌀' };

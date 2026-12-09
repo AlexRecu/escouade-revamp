@@ -1,6 +1,7 @@
 // src/services/Progression/HuntQuestService.ts
 import { Party } from "../../classes/Exploration/Party";
 import { Monster } from "../../classes/UnitTypes/Monster";
+import { Character } from "../../classes/UnitTypes/Character";
 import { HuntQuest } from "../../classes/Types";
 import { LootEngine } from "../../classes/Progression/LootEngine";
 import { WorldService } from "../World/WorldService";
@@ -140,10 +141,18 @@ export class HuntQuestService {
    *
    * @param party L'équipe (les kills sont trackés, l'XP distribuée à tous).
    * @param defeated Les monstres vaincus (les démons ne comptent pas).
-   * @returns Les logs (paliers atteints, XP distribuée, quête terminée).
+   * @returns Les logs (paliers atteints, XP distribuée, quête terminée) et les
+   *          montées de niveau **reportées** (stat à choisir par le joueur).
+   *          Les montées de palier sont reportées comme le butin de combat :
+   *          le front affiche l'écran de choix de stat, au lieu d'auto-
+   *          allouer une stat (avant : `endurance` en dur, sans écran).
    */
-  static recordKills(party: Party, defeated: Monster[]): string[] {
+  static recordKills(
+    party: Party,
+    defeated: Monster[]
+  ): { logs: string[]; levelUps: { character: Character; stat: null }[] } {
     const logs: string[] = [];
+    const levelUps: { character: Character; stat: null }[] = [];
     for (const monster of defeated) {
       const fam = this.familyOf(monster.name);
       const rank = this.rankOf(monster.name);
@@ -163,8 +172,10 @@ export class HuntQuestService {
           const xp = (threshold - prevThreshold) * quest.xpPerKill;
           logs.push(`🏹 Chasse « ${quest.family} » : palier ${i * 10}% atteint (+${xp} XP).`);
           // L'XP est distribuée à **tous** les membres (vivants et morts).
+          // `deferStats=true` : le choix de la stat est reporté (écran de
+          // choix après combat), pas auto-allocé.
           for (const member of party.members) {
-            LootEngine.applyXp(member, xp, () => "endurance", logs, []);
+            LootEngine.applyXp(member, xp, () => "endurance", logs, levelUps, true);
           }
         }
 
@@ -178,6 +189,6 @@ export class HuntQuestService {
         }
       }
     }
-    return logs;
+    return { logs, levelUps };
   }
 }
