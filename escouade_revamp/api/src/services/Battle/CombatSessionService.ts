@@ -129,6 +129,9 @@ export interface SkillView {
   disabled?: boolean;
   /** Raison de la grisaille, affichée en tooltip. */
   disabledReason?: string;
+  /** Si true, le skill déplace la cible vers une case choisie par le joueur
+   *  (Chebyshev ≤ Intelligence du lanceur). Le front passe `extra.position`. */
+  moveEnemy?: boolean;
 }
 
 /** Objet utilisable par l'unité courante. */
@@ -170,6 +173,9 @@ export interface ActionsView {
   canSummonEon: boolean;
   /** Noms des Eons invocables (si `canSummonEon`). */
   summonableEons: string[];
+  /** Portée de déplacement ennemi (Intelligence du lanceur) pour les skills
+   *  `moveEnemy`. Le front affiche les cases à Chebyshev ≤ moveEnemyRange. */
+  moveEnemyRange?: number;
 }
 
 /** Entrée de la file d'ordre des actions (pour l'affichage au-dessus du plateau). */
@@ -498,7 +504,7 @@ export class CombatSessionService {
     unitId: string,
     action: "attack" | "spell" | "skill" | "item" | "combo" | "summonEon",
     targetId: string | null,
-    extra: { spell?: { name: string }; skill?: { name: string }; item?: any; combo?: string[]; eon?: { name: string } } = {}
+    extra: { spell?: { name: string }; skill?: { name: string }; item?: any; combo?: string[]; eon?: { name: string }; position?: { row: number; col: number } } = {}
   ): CombatStateView {
     const session = this.requireStarted(sessionKey);
     this.syncTurnState(session);
@@ -536,6 +542,35 @@ export class CombatSessionService {
       const itemId = extra.item?.id ?? targetId;
       const item = session.exploration.party.bag.find((it) => it.id === itemId);
       if (item) extra.item = item;
+    }
+
+    // **Contrôle mental (moveEnemy)** : le front envoie `extra.position`
+    // (case de destination choisie par le joueur). On valide la distance
+    // (Chebyshev ≤ Intelligence) et on déplace l'ennemi AVANT d'exécuter
+    // la formule (qui loggue le résultat).
+    if (action === "skill" && extra.skill?.name && targetId) {
+      const skill = unit instanceof Character
+        ? unit.getAvailableAbilities().find((s) => s.name === extra.skill!.name)
+        : undefined;
+      if (skill?.moveEnemy) {
+        const target = battle.combatState.units.find((u) => u.id === targetId);
+        if (!target) throw new Error("Cible introuvable.");
+        const pos = extra.position as { row: number; col: number } | undefined;
+        if (!pos) throw new Error("Position de destination requise.");
+        const dist = Math.max(
+          Math.abs(pos.row - target.position.row),
+          Math.abs(pos.col - target.position.col)
+        );
+        const maxDist = unit instanceof Character ? unit.stats.intelligence : 1;
+        if (dist < 1) throw new Error("La destination doit être différente de la position actuelle.");
+        if (dist > maxDist) throw new Error(`Trop loin : maximum ${maxDist} case(s).`);
+        if (pos.row < 0 || pos.row >= 8 || pos.col < 0 || pos.col >= 8) throw new Error("Position hors du plateau.");
+        const occupant = battle.combatState.units.find(
+          (u) => u !== target && u.position.row === pos.row && u.position.col === pos.col
+        );
+        if (occupant) throw new Error(`La case est occupée par ${occupant.name}.`);
+        target.position = { row: pos.row, col: pos.col };
+      }
     }
 
     // **Fin de tour manuelle** : l'action ne termine plus le tour (le héros
@@ -1391,6 +1426,7 @@ export class CombatSessionService {
           validTargets: this.skillTargets(unit, sk, allUnits),
           disabled,
           disabledReason,
+          moveEnemy: sk.moveEnemy,
         };
       });
 
@@ -1427,6 +1463,11 @@ export class CombatSessionService {
       }));
     }
 
+    // Portée de déplacement ennemi (Intelligence) pour les skills moveEnemy.
+    const moveEnemyRange = unit instanceof Character
+      ? unit.stats.intelligence
+      : undefined;
+
     return {
       // Déplacement autorisé tant que le budget de cases n'est pas épuisé
       // (peu importe si le héros a déjà agi : on peut bouger après l'action).
@@ -1444,6 +1485,7 @@ export class CombatSessionService {
       eonSkills,
       canSummonEon,
       summonableEons,
+      moveEnemyRange,
     };
   }
 

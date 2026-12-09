@@ -480,6 +480,8 @@ export type CombatSkill = {
   disabled?: boolean;
   /** Raison de la grisaille, affichée en tooltip. */
   disabledReason?: string;
+  /** Si true, le skill déplace la cible vers une case choisie par le joueur. */
+  moveEnemy?: boolean;
 };
 
 /** Objet utilisable par l'unité courante. */
@@ -521,6 +523,8 @@ export type CombatActions = {
   canSummonEon: boolean;
   /** Noms des Eons invocables (si `canSummonEon`). */
   summonableEons: string[];
+  /** Portée de déplacement ennemi (Intelligence) pour les skills moveEnemy. */
+  moveEnemyRange?: number;
 };
 
 /** Entrée de la file d'ordre des actions (affichée au-dessus du plateau). */

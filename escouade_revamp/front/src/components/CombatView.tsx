@@ -19,7 +19,7 @@ type Props = {
     unitId: string,
     action: 'attack' | 'spell' | 'skill' | 'item' | 'combo' | 'summonEon',
     targetId: string | null,
-    extra?: { spell?: { name: string }; skill?: { name: string }; item?: any; combo?: string[]; eon?: { name: string } }
+    extra?: { spell?: { name: string }; skill?: { name: string }; item?: any; combo?: string[]; eon?: { name: string }; position?: { row: number; col: number } }
   ) => void;
   onEndTurn: (unitId: string) => void;
   /** Un tour IA à la fois (animation des ennemis un par un). */
@@ -87,7 +87,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
   // Phase de placement : id du héros sélectionné à repositionner (null = aucun).
   const [placingHeroId, setPlacingHeroId] = useState<string | null>(null);
   // Mode de sélection : "move" (déplacement) ou "target" (ciblage d'une action).
-  const [mode, setMode] = useState<'idle' | 'move' | 'target'>('idle');
+  const [mode, setMode] = useState<'idle' | 'move' | 'target' | 'moveEnemy'>('idle');
   // Sous-menu ouvert (items / skills / spells) ou fermé.
   const [submenu, setSubmenu] = useState<Submenu>('none');
   // Action en cours de ciblage (spell / skill / item / attack).
@@ -96,6 +96,8 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     name?: string;
     extra?: { spell?: { name: string }; skill?: { name: string }; item?: any };
   } | null>(null);
+  // Cible ennemi sélectionnée pour un skill moveEnemy (phase 2 : choisir la destination).
+  const [pendingMoveEnemyTarget, setPendingMoveEnemyTarget] = useState<string | null>(null);
   // Menu d'actions mobile (bottom-sheet) : ouvert quand le joueur touche le
   // personnage dont c'est le tour. Masqué sur desktop (CSS).
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -260,6 +262,28 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     return s;
   }, [currentUnit, actions, units, gridSize]);
 
+  // Cases de destination valides pour un skill moveEnemy : toutes les cases
+  // libres à Chebyshev ≤ moveEnemyRange de la position de l'ennemi ciblé.
+  const moveEnemyTargets = useMemo(() => {
+    if (!pendingMoveEnemyTarget || !actions?.moveEnemyRange) return new Set<string>();
+    const enemy = units.find((u) => u.id === pendingMoveEnemyTarget);
+    if (!enemy) return new Set<string>();
+    const range = actions.moveEnemyRange;
+    const s = new Set<string>();
+    const occupied = new Set(units.filter((u) => !u.isReplaced && u.id !== pendingMoveEnemyTarget).map((u) => `${u.position.row},${u.position.col}`));
+    for (let dr = -range; dr <= range; dr++) {
+      for (let dc = -range; dc <= range; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const r = enemy.position.row + dr;
+        const c = enemy.position.col + dc;
+        if (r < 0 || r >= gridSize || c < 0 || c >= gridSize) continue;
+        if (occupied.has(`${r},${c}`)) continue;
+        s.add(`${r},${c}`);
+      }
+    }
+    return s;
+  }, [pendingMoveEnemyTarget, actions, units, gridSize]);
+
   // Cibles valides de l'action en cours de ciblage.
   const targetIds = useMemo(() => {
     if (!pendingAction) return new Set<string>();
@@ -381,8 +405,28 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     if (mode === 'target' && targetPositions.has(key)) {
       const unit = unitAt.get(key);
       if (unit && pendingAction) {
+        // Skill moveEnemy : phase 1 → sélectionner l'ennemi, puis phase 2 → choisir la destination.
+        const skill = actions?.skills.find((s) => s.name === pendingAction.name);
+        if (skill?.moveEnemy) {
+          setPendingMoveEnemyTarget(unit.id);
+          setMode('moveEnemy');
+          return;
+        }
         onAct(currentUnit.id, pendingAction.action, unit.id, pendingAction.extra);
         setPendingAction(null);
+        setMode('idle');
+        setSubmenu('none');
+      }
+      return;
+    }
+    if (mode === 'moveEnemy' && moveEnemyTargets.has(key)) {
+      if (pendingAction && pendingMoveEnemyTarget) {
+        onAct(currentUnit.id, 'skill', pendingMoveEnemyTarget, {
+          ...pendingAction.extra,
+          position: { row, col },
+        });
+        setPendingAction(null);
+        setPendingMoveEnemyTarget(null);
         setMode('idle');
         setSubmenu('none');
       }
@@ -734,6 +778,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
               const isCurrent = unit?.id === currentUnitId;
               const isMoveTarget = mode === 'move' && moveTargets.has(key);
               const isTarget = mode === 'target' && targetPositions.has(key);
+              const isMoveEnemyTarget = mode === 'moveEnemy' && moveEnemyTargets.has(key);
               // Phase de placement : cases valides (lignes 6-7 libres) + héros sélectionné.
               const isPlacementTarget = placement && placementTargets.has(key);
               const isPlacingHero = placement && unit?.id === placingHeroId;
@@ -742,6 +787,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
               let cls = `combat-tile ${isEven ? 'tile-light' : 'tile-dark'}`;
               if (isMoveTarget) cls += ' tile-move';
               if (isTarget) cls += ' tile-target';
+              if (isMoveEnemyTarget) cls += ' tile-move';
               if (isCurrent) cls += ' tile-current';
               if (isPlacementTarget) cls += ' tile-placement';
               if (isPlacingHero) cls += ' tile-placing';

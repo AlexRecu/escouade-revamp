@@ -15,7 +15,7 @@ export class Monk extends Job {
                 {
                     level: 1, skill: {
                         name: "Respiration du dragon",
-                        formula: "this.currentHp += 3; this.currentMp = Math.min(this.currentMp+2, this.maxMp); resultArray.push('Il respire profondément (+3 PV, +2 PM)');",
+                        formula: "this.currentHp += 3; this.currentMp = Math.min(this.currentMp+2, this.maxMp); resultArray.push('Il respire profondément');",
                         target: 'self',
                         type: "single",
                         range: 0,
@@ -25,7 +25,7 @@ export class Monk extends Job {
                         roll: 0,
                         status: [],
                         element: "",
-                        description: "respire profondément pour restaurer ses forces",
+                        description: "Respire profondément pour restaurer ses forces (+3 PV, +2 PM)",
                         move: 0
                     }
                 },
@@ -42,7 +42,7 @@ export class Monk extends Job {
                         roll: 0,
                         status: [],
                         element: "",
-                        description: "se déplace avec grâce vers la cible",
+                        description: "Avance de deux cases vers la cible",
                         move: 0
                     }
                 },
@@ -59,25 +59,26 @@ export class Monk extends Job {
                         roll: 0,
                         status: [],
                         element: "",
-                        description: "concentre son Chi pour frapper",
+                        description: "Concentre son Chi pour frapper",
                         move: 0
                     }
                 },
                 {
                     level: 7, skill: {
-                        name: "Mantra",
-                        formula: "this.currentHp += this.stats.endurance;",
-                        target: 'self',
+                        name: "Contrôle mental",
+                        formula: "resultArray.push('Il impose sa volonté à la cible.');",
+                        target: 'enemy',
                         type: "single",
                         range: 0,
-                        apCost: 0,
-                        mpCost: 1,
+                        apCost: 1,
+                        mpCost: 0,
                         hpCost: 0,
                         roll: 0,
                         status: [],
                         element: "",
-                        description: "répète son mantra pour aguiser sa volonté",
-                        move: 0
+                        description: "Déplace un ennemi d'un nombre de cases égal à son Intelligence (choix de la destination)",
+                        move: 0,
+                        moveEnemy: true
                     }
                 },
                 {
@@ -93,7 +94,7 @@ export class Monk extends Job {
                         roll: 0,
                         status: [],
                         element: "",
-                        description: "concentre son Chi dans son pied",
+                        description: "Concentre son Chi dans son pied",
                         move: 0
                     }
                 },
@@ -110,7 +111,7 @@ export class Monk extends Job {
                         roll: 0,
                         status: [],
                         element: "",
-                        description: "prépare un retour de karma",
+                        description: "Renvoie le mauvais karma vers la cible (dégats augmentés en fonction des PV manquants)",
                         move: 0
                     }
                 },
@@ -127,7 +128,7 @@ export class Monk extends Job {
                         roll: 0,
                         status: [],
                         element: "",
-                        description: "prépare une série d'attaques",
+                        description: "Une série de coups de poings rapides",
                         move: 0
                     }
                 },
@@ -144,7 +145,7 @@ export class Monk extends Job {
                         roll: 0,
                         status: [{ name: "Dissipation", nbTurnEffect: 0 }],
                         element: "",
-                        description: "libère les centres spirituels",
+                        description: "Libère les centres spirituels et dissipe les malus de la cible",
                         move: 0
                     }
                 }
@@ -181,7 +182,7 @@ export class Monk extends Job {
                                 roll: 0,
                                 status: [],
                                 element: "",
-                                description: "enchaîne les coups de poings explosifs",
+                                description: "Envoie un coup de poing explosif",
                                 move: 0
                             }
                         },
@@ -305,18 +306,18 @@ export class Monk extends Job {
                         {
                             level: 20, skill:
                             {
-                                name: "Contrôle mental",
-                                formula: `target.moveTowards(this.position, this.stats.intelligence, allUnits); const distance = Math.max(Math.abs(target.position.row - this.position.row), Math.abs(target.position.col - this.position.col); if(distance <= skill.range){ this.attack(target, 5, 1, 1, resultArray); }else{ resultArray.push(target.name+" est contraint de s'approcher")}`,
+                                name: "Attraction mentale",
+                                formula: `allUnits.filter(u => u.type === "Enemy" && !u.isDead() && !u.isReplaced).forEach(u => { u.moveTowards(this.position, this.stats.intelligence, allUnits); }); allUnits.filter(u => u.type === "Enemy" && !u.isDead() && !u.isReplaced && Math.max(Math.abs(u.position.row - this.position.row), Math.abs(u.position.col - this.position.col)) <= 1).forEach(u => { this.attack(u, 2, 1, 1, resultArray); }); resultArray.push("Il impose sa volonté à tous les ennemis.");`,
                                 target: 'enemy',
-                                type: "single",
+                                type: "multi",
                                 range: 0,
-                                apCost: 0,
-                                mpCost: 2,
+                                apCost: 2,
+                                mpCost: 1,
                                 hpCost: 0,
                                 roll: 0,
                                 status: [],
                                 element: "",
-                                description: "oblige la cible à s'approcher en fonction de votre intelligence.",
+                                description: "Attire tous les ennemis vers soi (distance = Intelligence) et frappe ceux qui finissent à 1 case (dégâts faibles qui scalent).",
                                 move: 0
                             }
                         },

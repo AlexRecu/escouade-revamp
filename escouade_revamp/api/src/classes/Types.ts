@@ -38,7 +38,11 @@ export type Skill = {
     roll: number,
     status: Status[],
     element: string,
-    description: string
+    description: string,
+    /** Si true, le skill déplace la cible ennemie vers une case choisie par
+     *  le joueur (Chebyshev ≤ Intelligence du lanceur). Pas de formule :
+     *  le déplacement est géré par l'action `act()` (extra.position). */
+    moveEnemy?: boolean
 };
 
 export type EonSkill = {

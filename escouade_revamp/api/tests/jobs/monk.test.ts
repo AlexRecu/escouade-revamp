@@ -39,7 +39,7 @@ describe("Monk Class Tests", () => {
 
         monk.job.jobLevel = 7;
         const newAbilities: Omit<Skill, "formula">[] = monk.getAvailableAbilities();
-        expect(newAbilities.some(skill => skill.name === "Mantra")).toBe(true);
+        expect(newAbilities.some(skill => skill.name === "Contrôle mental")).toBe(true);
     });
 
     test("Skill Respiration du dragon heals HP and restores MP", () => {
@@ -93,10 +93,12 @@ describe("Monk Class Tests", () => {
         expect(enemy.currentHp).toBeLessThan(20);
     });
 
-    test("Skill Mantra heals based on endurance", () => {
-        monk.currentHp = 10;
-        monk.useAbilityByName("Mantra", [monk]);
-        expect(monk.currentHp).toBe(10 + monk.stats.endurance);
+    test("Skill Contrôle mental has moveEnemy flag", () => {
+        const skill = monk.job.skills.find(s => s.skill.name === "Contrôle mental")?.skill;
+        expect(skill).toBeDefined();
+        expect(skill!.moveEnemy).toBe(true);
+        expect(skill!.apCost).toBe(1);
+        expect(skill!.target).toBe("enemy");
     });
 
     test("Skill Pied du Buddha works at range 2", () => {
