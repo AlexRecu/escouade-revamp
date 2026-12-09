@@ -2196,23 +2196,30 @@ button:disabled {
   align-items: stretch;
   flex-wrap: wrap;
 }
-/* File d'ordre des actions du tour (au-dessus du plateau). */
+/* File d'ordre des actions du tour (au-dessus du plateau).
+   Une seule ligne qui défile horizontalement : la hauteur reste constante
+   quel que soit le nombre de chips (unités qui agissent 2×, morts, …),
+   sinon la barre passe sur 2 lignes et décale tout le layout en dessous. */
 .combat-order {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.combat-order::-webkit-scrollbar { display: none; }
 .combat-order-label {
   font-size: 11px;
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin-right: 2px;
+  flex-shrink: 0;
 }
 .order-chip {
   display: inline-flex;
@@ -2225,6 +2232,7 @@ button:disabled {
   background: var(--bg-panel-2);
   color: var(--text);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .order-chip.order-hero { border-color: var(--accent-2); }
 .order-chip.order-enemy { border-color: var(--hp); }
