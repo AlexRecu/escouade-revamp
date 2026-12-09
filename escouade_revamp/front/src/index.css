@@ -1435,6 +1435,10 @@ button:disabled {
   align-items: center;
   justify-content: flex-end; /* dpad décalé en bas de la colonne */
   min-height: 100%;
+  /* Largeur fixe (= largeur des boutons) : le dpad reste centré à la même
+     position qu'un bouton (repos/coffre/bois/rituel/pêche) apparaisse ou non,
+     sinon la colonne change de largeur et le dpad se décale horizontalement. */
+  width: 200px;
 }
 .dungeon-dpad {
   display: flex;
@@ -4492,6 +4496,7 @@ button:disabled {
     min-height: 0;
     gap: 8px;
     padding: 4px;
+    width: auto; /* pleine largeur (centrée) sur mobile : le dpad y est stable */
   }
   .dungeon-controls .dungeon-rest-btn {
     width: 100%;
@@ -5044,7 +5049,10 @@ button:disabled { opacity: .48; }
 .combat-header { align-items: center; }
 .combat-meta { font-size: 13px; }
 .combat-body { align-items: flex-start; flex-wrap: nowrap; gap: clamp(12px, 1.7vw, 26px); }
-.combat-board-wrap { min-width: 0; max-width: 100%; }
+/* Le wrap prend la largeur du plateau (PAS celle de la file d'ordre, qui en
+   nowrap peut être plus large) : sinon la file élargit le wrap et décale le
+   combat-side. La file défile horizontalement dans cette largeur fixe. */
+.combat-board-wrap { min-width: 0; max-width: 100%; width: min(560px, calc(100dvh - 210px)); }
 .combat-order { border-radius: 12px; gap: 7px; padding: 8px 11px; }
 .order-chip { border-radius: 999px; padding: 5px 9px; }
 .order-chip.order-current { background: rgba(232, 193, 90, .14); }
@@ -5113,6 +5121,7 @@ button:disabled { opacity: .48; }
   .combat-view { padding: 12px; }
   .combat-side { min-width: 260px; max-width: 320px; }
   .combat-board { width: min(49vw, 520px); }
+  .combat-board-wrap { width: min(49vw, 520px); }
   .city-side { width: 330px; }
   .worldtree-panel { width: 290px; }
 }
