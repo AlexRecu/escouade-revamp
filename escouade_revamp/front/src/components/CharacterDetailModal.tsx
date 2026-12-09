@@ -607,13 +607,15 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
                         <button
                           className="char-detail-bag-btn"
                           onClick={() => actions.equip(member.id, item.id, 'left')}
-                          disabled={inCombat || !member.canDualWield}
+                          disabled={inCombat || !member.canDualWield || !canRight}
                           title={
                             inCombat
                               ? 'Indisponible pendant le combat'
-                              : member.canDualWield
-                                ? 'Équiper en main gauche'
-                                : 'Réservé au passif Double Armement'
+                              : !member.canDualWield
+                                ? 'Réservé au passif Double Armement / Double poings'
+                                : !canRight
+                                  ? 'Type d\'arme non équipables par cette classe'
+                                  : 'Équiper en main gauche'
                           }
                         >
                           Main G

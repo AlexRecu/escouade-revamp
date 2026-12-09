@@ -559,8 +559,6 @@ export class PartyRoomService {
     if (!item || item.type !== "weapon") {
       return { logs: ["Cette arme n'est pas dans le sac commun."], state: this.serializeRoom(room, session) };
     }
-    // Retire l'arme du sac commun avant de l'équiper.
-    session.party.bag.splice(session.party.bag.indexOf(item), 1);
     if (hand === "left" && !HubSerializer.canDualWield(member)) {
       return {
         logs: [`${member.name} ne peut pas s'équiper d'une arme en main gauche (passif Double Armement requis).`],
@@ -571,6 +569,10 @@ export class PartyRoomService {
       const weapon = item as unknown as Weapon;
       if (hand === "right") member.equipRightHand(weapon);
       else member.equipLeftHand(weapon);
+      // Succès : retire l'arme du sac commun (après l'équipement, sinon un
+      // throw d'incompatibilité la ferait disparaître du sac).
+      const idx = session.party.bag.indexOf(item);
+      if (idx !== -1) session.party.bag.splice(idx, 1);
       // Les armes déséquipées (remises dans le sac individuel par syncBagWithHands)
       // migrent vers le sac commun.
       session.party.migrateMemberBags();
@@ -578,6 +580,7 @@ export class PartyRoomService {
       await this.persistRoom(roomId, session);
       return { logs, state: this.serializeRoom(room, session) };
     } catch (err: any) {
+      // Échec : l'arme reste dans le sac (pas de splice).
       return { logs: [err?.message ?? "Impossible d'équiper cette arme."], state: this.serializeRoom(room, session) };
     }
   }

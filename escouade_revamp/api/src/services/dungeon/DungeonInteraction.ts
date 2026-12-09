@@ -275,7 +275,6 @@ export class DungeonInteraction {
     if (!item || item.type !== "weapon") {
       return { logs: ["Cette arme n'est pas dans le sac commun."], state: ExplorationSerializer.serialize(session) };
     }
-    session.party.bag.splice(session.party.bag.indexOf(item), 1);
     if (hand === "left" && !HubSerializer.canDualWield(member)) {
       return {
         logs: [`${member.name} ne peut pas s'équiper d'une arme en main gauche (passif Double Armement requis).`],
@@ -286,11 +285,16 @@ export class DungeonInteraction {
       const weapon = item as unknown as Weapon;
       if (hand === "right") member.equipRightHand(weapon);
       else member.equipLeftHand(weapon);
+      // Succès : retire l'arme du sac commun (après l'équipement, sinon un
+      // throw d'incompatibilité la ferait disparaître du sac).
+      const idx = session.party.bag.indexOf(item);
+      if (idx !== -1) session.party.bag.splice(idx, 1);
       session.party.migrateMemberBags();
       const logs = [`${member.name} équipe ${item.name} en main ${hand === "right" ? "droite" : "gauche"}.`];
       await ExplorationPersistence.persist(session);
       return { logs, state: ExplorationSerializer.serialize(session) };
     } catch (err: any) {
+      // Échec : l'arme reste dans le sac (pas de splice).
       return { logs: [err?.message ?? "Impossible d'équiper cette arme."], state: ExplorationSerializer.serialize(session) };
     }
   }
