@@ -1492,7 +1492,10 @@ button:disabled {
   border-left-color: #3a8fd6;
   color: #cfe8ff;
 }
-/* Journal : sous la légende, dans la colonne de la grille. */
+/* Journal : sous la légende, dans la colonne de la grille.
+   Hauteur FIXE (le log affiche au plus 8 lignes) : sinon la colonne de la
+   grille grandit avec les logs → .dungeon-body s'étire → le dpad (margin-top:
+   auto) descend. overflow-y:auto au cas où une ligne longue wrap. */
 .dungeon-log {
   max-width: 460px;
   display: flex;
@@ -1500,7 +1503,8 @@ button:disabled {
   gap: 2px;
   font-size: 12px;
   color: var(--text-dim);
-  min-height: 20px;
+  height: 120px;
+  overflow-y: auto;
 }
 .dungeon-log-line {
   border-left: 2px solid var(--border);
@@ -5051,8 +5055,11 @@ button:disabled { opacity: .48; }
 .combat-body { align-items: flex-start; flex-wrap: nowrap; gap: clamp(12px, 1.7vw, 26px); }
 /* Le wrap prend la largeur du plateau (PAS celle de la file d'ordre, qui en
    nowrap peut être plus large) : sinon la file élargit le wrap et décale le
-   combat-side. La file défile horizontalement dans cette largeur fixe. */
-.combat-board-wrap { min-width: 0; max-width: 100%; width: min(560px, calc(100dvh - 210px)); }
+   combat-side. La file défile horizontalement dans cette largeur fixe.
+   flex-shrink:0 → le wrap ne se réduit pas quand le combat-side change de
+   contenu (menu d'actions ↔ « En attente… ») : sinon la compétition flex
+   redistribue la largeur et le combat-order + combat-side se décalent. */
+.combat-board-wrap { min-width: 0; max-width: 100%; width: min(560px, calc(100dvh - 210px)); flex-shrink: 0; }
 .combat-order { border-radius: 12px; gap: 7px; padding: 8px 11px; }
 .order-chip { border-radius: 999px; padding: 5px 9px; }
 .order-chip.order-current { background: rgba(232, 193, 90, .14); }
@@ -5121,7 +5128,7 @@ button:disabled { opacity: .48; }
   .combat-view { padding: 12px; }
   .combat-side { min-width: 260px; max-width: 320px; }
   .combat-board { width: min(49vw, 520px); }
-  .combat-board-wrap { width: min(49vw, 520px); }
+  .combat-board-wrap { width: min(49vw, 520px); flex-shrink: 0; }
   .city-side { width: 330px; }
   .worldtree-panel { width: 290px; }
 }
