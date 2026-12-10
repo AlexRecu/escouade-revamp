@@ -155,6 +155,7 @@ export class Thief extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Tueur des ombres qui frappe par surprise. Renforcé en Mana et Intelligence, il gagne des sorts de contrôle et des techniques d'invisibilité et d'assassinat.",
                     specialAbility: `Marcheur des ombres: Le niveau de critique est baissé de 1 en permanence`,
                     bonuses: {
                         strength: 0,
@@ -226,6 +227,7 @@ export class Thief extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Artiste martial des ombres qui crée et utilise des outils (shurikens, fumigènes…). Agile et offensif, il sacrifie un peu d'Endurance pour la Dextérité et le Mana.",
                     specialAbility: "Arsenal Ninja : débloque la possibilité de créer et utiliser les outils",
                     bonuses: {
                         strength: 0,

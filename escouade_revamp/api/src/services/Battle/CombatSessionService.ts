@@ -250,6 +250,26 @@ interface CombatSession {
   pendingLevelUps?: PendingLevelUpView[];
 }
 
+/** Évolution de classe proposée au front (fenêtre d'évolution). */
+export interface EvolutionView {
+  name: string;
+  /** Passif accordé par l'évolution (affiché en tooltip / badge). */
+  specialAbility: string;
+  /** Description de l'orientation de la classe. */
+  description: string;
+  /** Bonus de stats accordés par l'évolution. */
+  bonuses: {
+    strength: number; dexterity: number; endurance: number;
+    mana: number; intelligence: number; perception: number; charisma: number;
+  };
+  /** Bonus d'AP maximum (ex. Samouraï : +2). */
+  apBonus?: number;
+  /** Compétences débloquées par l'évolution (avec leur niveau). */
+  skills: { level: number; name: string; description: string }[];
+  /** Sorts débloqués par l'évolution (avec leur niveau). */
+  spells: { level: number; name: string }[];
+}
+
 /** Montée de niveau reportée, vue pour le front (écran de choix de stat). */
 export interface PendingLevelUpView {
   characterId: string;
@@ -261,7 +281,10 @@ export interface PendingLevelUpView {
   newSpells?: string[];
   /** Évolutions de classe **disponibles** pour ce personnage (niveau requis
    *  atteint, pas encore évolué) : le front propose le choix d'évolution. */
-  evolutions?: { name: string; specialAbility: string }[];
+  evolutions?: EvolutionView[];
+  /** true si cette montée est le **niveau d'évolution** : le joueur choisit
+   *  une évolution (obligatoire) au lieu d'un point de stat. */
+  evolutionLevel?: boolean;
 }
 
 /**
@@ -714,9 +737,17 @@ export class CombatSessionService {
             const beforeSpells = spellsBefore.get(c.id) ?? new Set<string>();
             const newSkills = c.job.getAvailableAbilities().map((s) => s.name).filter((n) => !beforeSkills.has(n));
             const newSpells = c.job.getAvailableSpells().filter((n) => !beforeSpells.has(n));
-            // Évolutions de classe débloquées par cette montée (niveau requis
-            // atteint, pas encore évolué) : le front propose le choix.
-            const evolutions = c.availableEvolutions().map((e) => ({ name: e.name, specialAbility: e.specialAbility }));
+            // Évolutions de classe disponibles (niveau requis atteint, pas
+            // encore évolué) : le front propose le choix d'évolution.
+            const evolutions: EvolutionView[] = c.availableEvolutions().map((e) => ({
+              name: e.name,
+              specialAbility: e.specialAbility,
+              description: e.description,
+              bonuses: e.bonuses,
+              ...(e.apBonus ? { apBonus: e.apBonus } : {}),
+              skills: e.skills.map((s) => ({ level: s.level, name: s.skill.name, description: s.skill.description })),
+              spells: e.spells.map((s) => ({ level: s.level, name: s.spell })),
+            }));
             return {
               characterId: c.id,
               name: c.name,
@@ -725,6 +756,17 @@ export class CombatSessionService {
               ...(newSpells.length > 0 ? { newSpells } : {}),
               ...(evolutions.length > 0 ? { evolutions } : {}),
             };
+          });
+          // La **1re montée** de chaque personnage qui a des évolutions
+          // devient le « niveau d'évolution » : le joueur y choisit une
+          // évolution (obligatoire) au lieu d'un point de stat (l'évolution
+          // donne déjà des bonus de stats).
+          const firstEvolutionSeen = new Set<string>();
+          pendingLevelUps.forEach((lu) => {
+            if (lu.evolutions?.length && !firstEvolutionSeen.has(lu.characterId)) {
+              firstEvolutionSeen.add(lu.characterId);
+              lu.evolutionLevel = true;
+            }
           });
           // On **conserve** la session : `submitStatChoices` appliquera les
           // stats choisies. (Le front a un délai de sécurité : sans réponse,
@@ -908,7 +950,7 @@ export class CombatSessionService {
    * @param choices Tableau de `{ characterId, stat }` (un par montée reportée).
    * @returns l'état d'exploration mis à jour + les logs.
    */
-  static async submitStatChoices(sessionKey: string, choices: { characterId: string; stat: keyof import("../../classes/Types").Statistics; evolution?: string }[]): Promise<{ state: any; logs: string[]; exited?: boolean }> {
+  static async submitStatChoices(sessionKey: string, choices: { characterId: string; stat?: keyof import("../../classes/Types").Statistics; evolution?: string }[]): Promise<{ state: any; logs: string[]; exited?: boolean }> {
     const session = this.sessions.get(sessionKey);
     if (!session) throw new Error("Aucun combat en cours.");
     const { exploration } = session;
@@ -927,10 +969,14 @@ export class CombatSessionService {
       consumed.add(idx);
       const character = exploration.party.members.find((m) => m.id === choice.characterId);
       if (!character) return;
-      LootEngine.applyPendingStat(character, choice.stat);
-      logs.push(`${character.name} gagne +1 ${choice.stat} (niveau ${character.characterLevel}).`);
-      // Choix d'évolution de classe (optionnel, une fois par personnage) :
-      // appliqué après la stat, si le joueur a sélectionné une évolution.
+      // Point de stat (absent sur le **niveau d'évolution** : l'évolution
+      // donne déjà des bonus de stats, le joueur ne choisit pas de stat).
+      if (choice.stat) {
+        LootEngine.applyPendingStat(character, choice.stat);
+        logs.push(`${character.name} gagne +1 ${choice.stat} (niveau ${character.characterLevel}).`);
+      }
+      // Choix d'évolution de classe (obligatoire sur le niveau d'évolution,
+      // une fois par personnage) : appliqué si le joueur en a sélectionné une.
       if (choice.evolution && !evolved.has(choice.characterId)) {
         evolved.add(choice.characterId);
         try {

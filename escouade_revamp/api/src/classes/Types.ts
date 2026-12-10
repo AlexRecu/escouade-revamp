@@ -4,6 +4,10 @@ export type Evolution = {
     name: string,
     requirements: Requirement,
     specialAbility: string,
+    /** Description de l'orientation de la classe (affichée dans la fenêtre
+     *  d'évolution pour aider le joueur à choisir). Distincte du passif
+     *  (`specialAbility`). */
+    description: string,
     bonuses: Statistics,
     skills: { level: number; skill: Skill }[],
     spells: { level: number; spell: string }[],

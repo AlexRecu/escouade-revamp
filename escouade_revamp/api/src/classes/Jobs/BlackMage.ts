@@ -46,6 +46,7 @@ export class BlackMage extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Maître de la magie noire offensive. Dégâts massifs et sorts de contrôle (Mort, Séisme, Ouragan), avec la capacité de lancer deux sorts par tour.",
                     specialAbility: "Dual Cast : Peut lancer deux sorts par tour",
                     bonuses: {
                         strength: 0,
@@ -75,6 +76,7 @@ export class BlackMage extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Pacte avec les démons pour invoquer des serviteurs sur le champ de bataille. Sacrifie Intelligence et Perception contre un Charisme et un Mana énormes.",
                     specialAbility: "",
                     bonuses: {
                         strength: 0,

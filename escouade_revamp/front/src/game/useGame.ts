@@ -119,8 +119,8 @@ export type GameActions = {
   /** Valide la fin du combat (quitte l'écran de relecture → exploration). */
   confirmCombatEnd: () => void;
   /** Soumet les stats choisies (+ évolution éventuelle) pour les montées
-   *  de niveau reportées. */
-  combatSubmitStats: (choices: { characterId: string; stat: string; evolution?: string }[]) => void;
+   *  de niveau reportées. `stat` est absent sur le niveau d'évolution. */
+  combatSubmitStats: (choices: { characterId: string; stat?: string; evolution?: string }[]) => void;
   // Lobby de parties (multi-joueurs).
   partyList: () => void;
   partyCreate: (opts: { name?: string; isPublic?: boolean; maxPlayers?: number }) => void;
@@ -517,7 +517,7 @@ export function useGame(token: string | null, confirmCombatEnd = false): UseGame
         exitedHandlerRef.current?.();
       }
     },
-    combatSubmitStats: (choices: { characterId: string; stat: string }[]) => {
+    combatSubmitStats: (choices: { characterId: string; stat?: string; evolution?: string }[]) => {
       combatSubmitStats(choices);
       // On ferme l'écran de choix dès la soumission (l'état d'exploration
       // renvoyé par le serveur confirmera la mise à jour des stats).

@@ -125,8 +125,8 @@ export const combatFlee = (): void => { socket?.emit('combat:flee', {}); };
 /** Fin de combat : le serveur applique le butin / la défaite et renvoie l'état d'exploration. */
 export const combatEnd = (): void => { socket?.emit('combat:end', {}); };
 /** Soumet les stats choisies (et l'évolution éventuelle) pour les montées
- *  de niveau reportées. */
-export const combatSubmitStats = (choices: { characterId: string; stat: string; evolution?: string }[]): void => {
+ *  de niveau reportées. `stat` est absent sur le niveau d'évolution. */
+export const combatSubmitStats = (choices: { characterId: string; stat?: string; evolution?: string }[]): void => {
   socket?.emit('combat:submitStats', { choices });
 };
 
@@ -169,6 +169,26 @@ export function onExplorationExited(cb: () => void): void {
   socket?.on('exploration:exited', () => cb());
 }
 
+/** Évolution de classe proposée (fenêtre d'évolution). */
+export type EvolutionView = {
+  name: string;
+  /** Passif accordé par l'évolution. */
+  specialAbility: string;
+  /** Description de l'orientation de la classe. */
+  description: string;
+  /** Bonus de stats accordés par l'évolution. */
+  bonuses: {
+    strength: number; dexterity: number; endurance: number;
+    mana: number; intelligence: number; perception: number; charisma: number;
+  };
+  /** Bonus d'AP maximum (ex. Samouraï : +2). */
+  apBonus?: number;
+  /** Compétences débloquées par l'évolution (avec leur niveau). */
+  skills: { level: number; name: string; description: string }[];
+  /** Sorts débloqués par l'évolution (avec leur niveau). */
+  spells: { level: number; name: string }[];
+};
+
 /** Montée de niveau reportée (stat à choisir) + compétences/sorts appris. */
 export type PendingLevelUp = {
   characterId: string;
@@ -179,7 +199,10 @@ export type PendingLevelUp = {
   /** Sorts débloqués par cette montée (diff avant/après). */
   newSpells?: string[];
   /** Évolutions de classe disponibles (niveau requis atteint, pas encore évolué). */
-  evolutions?: { name: string; specialAbility: string }[];
+  evolutions?: EvolutionView[];
+  /** true si cette montée est le niveau d'évolution : le joueur choisit une
+   *  évolution (obligatoire) au lieu d'un point de stat. */
+  evolutionLevel?: boolean;
 };
 
 /** Émis après une victoire avec montée de niveau : les montées reportées

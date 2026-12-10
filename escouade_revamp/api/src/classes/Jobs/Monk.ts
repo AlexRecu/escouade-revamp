@@ -157,6 +157,7 @@ export class Monk extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Maître des arts martiaux. Attaquant de mêlée puissant et très mobile (déplacement multiplié par sa Dextérité), il enchaîne les coups de poings dévastateurs.",
                     specialAbility: "Pied véloce : son déplacement en combat est multiplié par sa dextérité", // Géré via Character.getMovementRange()
                     bonuses: {
                         strength: 2,
@@ -262,7 +263,7 @@ export class Monk extends Job {
                                 roll: 0,
                                 status: [],
                                 element: "Foudre",
-                                description: "une série de frappes dont le bruit imite celui du tonnerre",
+                                description: "Une série de frappes dont le bruit imite celui du tonnerre",
                                 move: 0
                             }
                         },
@@ -280,7 +281,7 @@ export class Monk extends Job {
                                 roll: 0,
                                 status: [],
                                 element: "",
-                                description: "un coup de poing écrasant au pouvoir dévastateur",
+                                description: "Un coup de poing écrasant au pouvoir dévastateur",
                                 move: 0
                             }
                         },
@@ -292,6 +293,7 @@ export class Monk extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Sage reclus qui maîtrise la volonté et le Sennin. Contrôle de foule (Attraction mentale) et récupération de PM à chaque tour, renforcé en Mana et Intelligence.",
                     specialAbility: "Sennin : Récupère 1 PM à chaque tour",
                     bonuses: {
                         strength: 1,

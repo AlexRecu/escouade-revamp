@@ -41,6 +41,7 @@ export class WhiteMage extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Maître de la magie blanche. Soigneur de référence : soins massifs, dissipation et sorts de soutien, avec la capacité de lancer deux sorts par tour.",
                     specialAbility: "Dual Cast : Peut lancer deux sorts par tour",
                     bonuses: {
                         strength: 0,
@@ -69,6 +70,7 @@ export class WhiteMage extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Lecteur des astres qui tire des cartes pour influencer le combat. Stratège polyvalent : il pioche des arcanes, exalte ses alliés et manipule le deck de cartes.",
                     specialAbility: "",
                     bonuses: {
                         strength: 0,

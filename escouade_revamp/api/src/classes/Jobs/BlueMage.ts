@@ -98,6 +98,7 @@ export class BlueMage extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Mage équilibré qui maîtrise tous les éléments. Gagne +1 dans chaque statistique : la voie du mage polyvalent, sans spécialisation marquée.",
                     specialAbility: "",
                     bonuses: {
                         strength: 1,
@@ -116,6 +117,7 @@ export class BlueMage extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Maître des Eons : peut invoquer un Eon à sa place en combat, qui agit à son propre tour. Spécialiste de l'invocation, renforcé en Mana et Intelligence.",
                     specialAbility: "",
                     bonuses: {
                         strength: 0,

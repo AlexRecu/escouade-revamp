@@ -30,6 +30,7 @@ export class RedMage extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Mage équilibré offensif et défensif. Large panel de sorts (dégâts, soins, contrôle) et la capacité de lancer deux sorts par tour.",
                     specialAbility: "Dual Cast : Peut lancer deux sorts par tour",
                     bonuses: {
                         strength: 1,
@@ -62,6 +63,7 @@ export class RedMage extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Maître de l'épée qui enchaîne les techniques Hissatsu. Attaquant agile à très haute Dextérité, il gagne +2 AP et un arsenal de coups de katana (Gyôten, Shinten, Guren…).",
                     specialAbility: "Bushido : permet d'enchaîner plusieurs compétences d'AP (Hissatsu)",
                     bonuses: {
                         strength: 1,

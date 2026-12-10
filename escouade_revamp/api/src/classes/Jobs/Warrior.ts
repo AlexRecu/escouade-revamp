@@ -146,6 +146,7 @@ export class Warrior extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Champion sacré qui protège ses alliés et les soigne. Défenseur polyvalet renforcé, il gagne des sorts de soutien (Soin, Barrière, Grâce, Esuna).",
                     // (implémenté : double roll de protection dans Character.protectTarget + AIService.tryProtect)
                     specialAbility: `Protection divine : Double les rolls de protection sous le statut "Bouclier impénétrable"`,
                     bonuses: {
@@ -172,6 +173,7 @@ export class Warrior extends Job {
                     requirements: {
                         level: 20
                     },
+                    description: "Guerrier des ténèbres qui pactise avec les démons. Attaquant brutal en double armement, il accumule des jetons de frénésie et inflige des dégâts de ténèbres.",
                     // (implémenté : Character.equipLeftHand gère le cas main droite occupée)
                     specialAbility: "Double Armement: Permet de s'équiper d'une arme en main gauche",
                     bonuses: {
