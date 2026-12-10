@@ -758,7 +758,8 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                   className={`order-chip ${entry.type === 'Hero' ? 'order-hero' : 'order-enemy'} ${entry.acted ? 'order-acted' : ''} ${entry.id === currentUnitId ? 'order-current' : ''}`}
                   title={`${entry.name} (vitesse ${entry.speed})`}
                 >
-                  {entry.type === 'Hero' ? '🧙' : '👹'} {entry.name}
+                  <Icon k={entry.type === 'Hero' ? 'hero' : 'demon'} size={16} />{' '}
+                  {entry.name}
                 </span>
               ))}
             </div>
