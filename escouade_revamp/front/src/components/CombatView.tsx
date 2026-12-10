@@ -214,7 +214,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     if (n.includes('torture')) return { k: 'torture', emoji: '⛓️' };
     if (n.includes('mute') || n.includes('silenc')) return { k: 'mute', emoji: '🤫' };
     if (n.includes('aveugl') || n.includes('blind')) return { k: 'blind', emoji: '🙈' };
-    if (n.includes('provoc')) return { k: 'provoke', emoji: '❗' };
+    if (n.includes('provoq') || n.includes('provoc')) return { k: 'provoke', emoji: '❗' };
     if (n.includes('saign') || n.includes('bleed')) return { k: 'bleed', emoji: '🩸' };
     if (n.includes('rage') || n.includes('fureur') && !n.includes('feu')) return { k: 'rage', emoji: '😡' };
     if (n.includes('esuna') || n.includes('purif')) return { k: 'esuna', emoji: '🧹' };

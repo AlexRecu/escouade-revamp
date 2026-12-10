@@ -29,6 +29,8 @@ export const CLASS_AVATARS: { job: string; file: string }[] = [
   { job: 'Chevalier Noir', file: 'Chevalier noir.png' },
   { job: 'Sage Rouge', file: 'Sage rouge.png' },
   { job: 'Samouraï', file: 'Samouraï.png' },
+  { job: 'Sage Bleu', file: 'Sage Bleu.png' },
+  { job: 'Invocateur', file: 'Invocateur.png' },
 ];
 
 /** Mapping normalisé (minuscules) nom de classe → fichier de token. */
@@ -44,8 +46,6 @@ const CLASS_TOKENS: Record<string, string> = Object.fromEntries(
 const EVOLUTION_BASE: Record<string, string> = {
   'sage noir': 'mage noir',
   'démoniste': 'mage noir',
-  'sage bleu': 'mage bleu',
-  'invocateur': 'mage bleu',
   'maître': 'moine',
   'hermite': 'moine',
   'sage blanc': 'mage blanc',

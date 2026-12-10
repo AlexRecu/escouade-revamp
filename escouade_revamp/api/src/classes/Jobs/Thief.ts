@@ -261,7 +261,7 @@ export class Thief extends Job {
                             level: 21, skill:
                             {
                                 name: "Ichijin",
-                                formula: `this.moveTowards(target.position, 1, allUnits); resultArray.push(this.name+" plonge en avant vers sa cible"); const distance = Math.max(Math.abs(target.position.row - this.position.row), Math.abs(target.position.col - this.position.col); if(distance <= skill.range){ this.attack(target,5,1,1, resultArray); }else{ resultArray.push("Sa cible est trop éloignée ..."); }`,
+                                formula: `this.moveTowards(target.position, 1, allUnits); resultArray.push(this.name+" plonge en avant vers sa cible"); const distance = Math.max(Math.abs(target.position.row - this.position.row), Math.abs(target.position.col - this.position.col)); if(distance <= skill.range){ this.attack(target,5,1,1, resultArray); }else{ resultArray.push("Sa cible est trop éloignée ..."); }`,
                                 target: 'enemy',
                                 type: "single",
                                 range: 1,
