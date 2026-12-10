@@ -22,6 +22,13 @@ export const CLASS_AVATARS: { job: string; file: string }[] = [
   { job: 'Mage rouge', file: 'Mage Rouge.png' },
   { job: 'Voleur', file: 'voleur.png' },
   { job: 'Moine', file: 'Moine.png' },
+  // Évolutions avec un token dédié (le token change à l'évolution).
+  { job: 'Assassin', file: 'Assassin.png' },
+  { job: 'Ninja', file: 'Ninja.png' },
+  { job: 'Paladin', file: 'Paladin.png' },
+  { job: 'Chevalier Noir', file: 'Chevalier noir.png' },
+  { job: 'Sage Rouge', file: 'Sage rouge.png' },
+  { job: 'Samouraï', file: 'Samouraï.png' },
 ];
 
 /** Mapping normalisé (minuscules) nom de classe → fichier de token. */
@@ -30,11 +37,34 @@ const CLASS_TOKENS: Record<string, string> = Object.fromEntries(
 );
 
 /**
+ * Mapping nom d'**évolution** → nom de classe de base. Sert de **fallback** :
+ * si une évolution n'a pas de token dédié (ex. Samouraï, Démoniste, Maître…),
+ * on retombe sur le token de la classe de base.
+ */
+const EVOLUTION_BASE: Record<string, string> = {
+  'sage noir': 'mage noir',
+  'démoniste': 'mage noir',
+  'sage bleu': 'mage bleu',
+  'invocateur': 'mage bleu',
+  'maître': 'moine',
+  'hermite': 'moine',
+  'sage blanc': 'mage blanc',
+  'astromancien': 'mage blanc',
+};
+
+/**
  * Fichier de token d'une **classe** (par le nom du job, insensible à la casse).
- * `null` si la classe n'a pas de token dédié.
+ * 1. Token dédié (classe de base, ou évolution avec son propre token).
+ * 2. Fallback : token de la classe de base de l'évolution.
+ * `null` si rien ne correspond.
  */
 export function classTokenFile(jobName: string): string | null {
-  return CLASS_TOKENS[jobName.toLowerCase()] ?? null;
+  const key = jobName.toLowerCase();
+  const direct = CLASS_TOKENS[key];
+  if (direct) return direct;
+  const base = EVOLUTION_BASE[key];
+  if (base) return CLASS_TOKENS[base] ?? null;
+  return null;
 }
 
 /**
