@@ -94,6 +94,10 @@ export type PartyMember = {
   monstronomiconLevel?: number | null;
   /** Slots d'apprentissage (Mage bleu) : `{ learned, slots }`. `null` sinon. */
   learnSlots?: { learned: number; slots: number } | null;
+  /** Outils ninja créés (Ninja). `null` hors Ninja. */
+  nbTools?: number | null;
+  /** Capacité max d'outils ninja (Ninja). `null` hors Ninja. */
+  nbToolsCap?: number | null;
   /** Statistiques détaillées (7 stats) — pour le panneau de détail. */
   stats?: Statistics;
   /** Compétences de classe débloquées — pour le panneau de détail. */
@@ -319,6 +323,10 @@ export type DungeonMember = {
   monstronomicon?: MonstronomiconEntry[] | null;
   /** Slots d'apprentissage (Mage bleu) : `{ learned, slots }`. `null` sinon. */
   learnSlots?: { learned: number; slots: number } | null;
+  /** Outils ninja créés (Ninja). `null` hors Ninja. */
+  nbTools?: number | null;
+  /** Capacité max d'outils ninja (Ninja). `null` hors Ninja. */
+  nbToolsCap?: number | null;
   stats?: Statistics;
   skills?: { name: string; apCost: number; mpCost: number; hpCost?: number; target: string; type: string; range: number; move?: number; status?: { name: string; statusType?: string; nbTurnEffect?: number | null }[]; offensive?: boolean; description: string }[];
   spells?: { name: string; mpCost: number | null; hpCost: number | null; target: string; element: string; power?: number | null; hp?: number | null; status?: { name: string; statusType?: string; nbTurnEffect?: number | null } | null; description: string }[];
@@ -516,6 +524,8 @@ export type CombatActions = {
   spells: CombatSpell[];
   skills: CombatSkill[];
   items: CombatItem[];
+  /** Outils ninja (parchemins) du sac commun — cible ennemie. Vide hors Ninja. */
+  tools: CombatItem[];
   canFlee: boolean;
   /** Compétences de l'Eon courant (coût en PT). Vide si l'unité n'est pas un Eon. */
   eonSkills: CombatEonSkill[];
@@ -563,6 +573,8 @@ export type CombatState = {
     targetIds: string[];
     kind: 'attack' | 'spell' | 'skill' | 'item' | 'combo';
     name?: string;
+    /** Élément du sort (animation projectile : icône de l'élément). */
+    element?: string;
     seq: number;
   } | null;
 };

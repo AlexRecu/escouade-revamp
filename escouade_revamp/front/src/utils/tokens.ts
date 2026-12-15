@@ -20,7 +20,7 @@ export const CLASS_AVATARS: { job: string; file: string }[] = [
   { job: 'Mage bleu', file: 'Mage Bleu.png' },
   { job: 'Mage noir', file: 'Mage noir.png' },
   { job: 'Mage rouge', file: 'Mage Rouge.png' },
-  { job: 'Voleur', file: 'voleur.png' },
+  { job: 'Voleur', file: 'Voleur.png' },
   { job: 'Moine', file: 'Moine.png' },
   // Évolutions avec un token dédié (le token change à l'évolution).
   { job: 'Assassin', file: 'Assassin.png' },

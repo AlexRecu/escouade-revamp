@@ -33,6 +33,12 @@ export interface LastAction {
     kind: "attack" | "spell" | "skill" | "item" | "combo";
     /** Nom de l'action (sort/compétence/objet) pour l'affichage. */
     name?: string;
+    /**
+     * Élément du sort (ex. "Feu", "Glace") — pour l'animation du projectile
+     * côté front (icône pixel-art de l'élément). Vide/absent si le sort n'a
+     * pas d'élément (le front retombe sur une icône de magie générique).
+     */
+    element?: string;
     /** Compteur croissant pour que le front détecte un changement même si
      *  deux actions identiques se suivent. */
     seq: number;
@@ -90,7 +96,8 @@ export class CombatState {
         targetId: string | null,
         targetIds: string[],
         kind: LastAction["kind"],
-        name?: string
+        name?: string,
+        element?: string
     ): void {
         this.lastAction = {
             actorId,
@@ -98,6 +105,7 @@ export class CombatState {
             targetIds,
             kind,
             name,
+            ...(element ? { element } : {}),
             seq: ++this.actionSeq,
         };
     }
@@ -157,7 +165,9 @@ export class CombatState {
         }
         if (this.aliveEnemies.length === 0) {
             this.result = "victory";
-            this.pushLog("🏆 Victoire ! Tous les ennemis ont été vaincus.");
+            // Le message de victoire est loggé par `applyEnd` (logs de fin de
+            // combat, stylés « loot » par le front) : on ne le logge pas ici
+            // (sinon il serait dans le log du combat, sans le style loot).
             return true;
         }
         return false;

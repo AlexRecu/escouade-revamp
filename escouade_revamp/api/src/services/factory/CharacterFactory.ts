@@ -5,6 +5,7 @@ import { Tools } from "../../classes/Items/Tools";
 import { Job } from "../../classes/Jobs/Job";
 import { BlackMage } from "../../classes/Jobs/BlackMage";
 import { BlueMage } from "../../classes/Jobs/BlueMage";
+import { Thief } from "../../classes/Jobs/Thief";
 import { Status } from "../../classes/Status";
 import { Position } from "../../classes/Types";
 import { Character } from "../../classes/UnitTypes/Character";
@@ -91,6 +92,12 @@ export class CharacterFactory {
     // Joueur qui contrôle le perso + avatar personnalisé (multi-joueurs).
     char.ownerId = data.ownerId ?? null;
     char.avatar = data.avatar ?? null;
+    // Points de stat non alloués + évolution en attente (persistés pour ne
+    // jamais perdre un point de montée de niveau en cas de bug/redémarrage).
+    char.pendingStatPoints = data.pendingStatPoints ?? 0;
+    char.pendingEvolution = !!data.pendingEvolution;
+    char.pendingNewSkills = Array.isArray(data.pendingNewSkills) ? data.pendingNewSkills : [];
+    char.pendingNewSpells = Array.isArray(data.pendingNewSpells) ? data.pendingNewSpells : [];
 
     return char;
   }
@@ -117,6 +124,12 @@ export class CharacterFactory {
       // Joueur qui contrôle le perso + avatar personnalisé (multi-joueurs).
       ownerId: char.ownerId ?? null,
       avatar: char.avatar ?? null,
+      // Points de stat non alloués + évolution en attente (persistés pour ne
+      // jamais perdre un point de montée de niveau en cas de bug/redémarrage).
+      pendingStatPoints: char.pendingStatPoints,
+      pendingEvolution: char.pendingEvolution,
+      pendingNewSkills: char.pendingNewSkills,
+      pendingNewSpells: char.pendingNewSpells,
       status: char.status.map((s) => this.serializeStatus(s)),
       classe: {
         name: char.job.baseName,
@@ -137,6 +150,10 @@ export class CharacterFactory {
         // à la persistance (même pattern que les sorts appris).
         monstronomiconEntries:
           char.job instanceof BlueMage ? char.job.monstronomicon.entries : undefined,
+        // Ninja : outils créés + capacité max (persistés pour la feature
+        // « outils ninja »). Les getters retournent undefined hors Ninja.
+        nbTools: char.job instanceof Thief ? char.job.nbTools : undefined,
+        nbToolsCap: char.job instanceof Thief ? char.job.nbToolsCap : undefined,
       },
       rightHand: char.rightHandWeapon ? this.serializeWeapon(char.rightHandWeapon) : null,
       leftHand: char.leftHandWeapon ? this.serializeWeapon(char.leftHandWeapon) : null,

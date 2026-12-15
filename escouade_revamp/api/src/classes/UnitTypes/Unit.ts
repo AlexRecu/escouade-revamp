@@ -289,7 +289,7 @@ export abstract class Unit {
         const index = this.status.findIndex(s => s.name === "Bunshin");
         if (index !== -1) {
             this.status.splice(index, 1);
-            resultArray.push(`Le clone de ${this.name} encaisse l'attaque à sa place et se dissipe !`);
+            resultArray.push(`✨ Le clone de ${this.name} se dresse devant lui et encaisse l'attaque à sa place — le Bunshin se dissipe en fumée !`);
             return true;
         }
         return false;

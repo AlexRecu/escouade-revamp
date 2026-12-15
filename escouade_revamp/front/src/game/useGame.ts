@@ -10,6 +10,7 @@ import {
   hubSell,
   hubEquip,
   hubUseItem,
+  hubCraftTool,
   hubRest,
   hubSanctuary,
   hubCastSpell,
@@ -34,6 +35,7 @@ import {
   explorationUseItem,
   explorationCastSpell,
   explorationForgetAbility,
+  explorationCraftTool,
   combatPlace,
   combatConfirmPlacement,
   combatMove,
@@ -76,6 +78,8 @@ export type GameActions = {
   sell: (itemId: string) => void;
   equip: (memberId: string, itemId: string, hand: 'right' | 'left') => void;
   useItem: (memberId: string, itemId: string, targetId?: string) => void;
+  /** Crée un outil ninja (parchemin) — Ninja uniquement (ville ou donjon). */
+  craftTool: (memberId: string, toolName: string) => void;
   rest: () => void;
   sanctuary: (targetId: string) => void;
   /** Lance un sort de soin (cible alliée) hors combat (ville ou donjon). */
@@ -118,9 +122,10 @@ export type GameActions = {
   combatEnd: () => void;
   /** Valide la fin du combat (quitte l'écran de relecture → exploration). */
   confirmCombatEnd: () => void;
-  /** Soumet les stats choisies (+ évolution éventuelle) pour les montées
-   *  de niveau reportées. `stat` est absent sur le niveau d'évolution. */
-  combatSubmitStats: (choices: { characterId: string; stat?: string; evolution?: string }[]) => void;
+  /** Soumet les choix de stat / évolution pour les montées de niveau
+   *  reportées. Une entrée par personnage : `allocations` = { stat → nb de
+   *  points à allouer } (répartition libre). */
+  combatSubmitStats: (choices: { characterId: string; allocations?: Record<string, number>; evolution?: string }[]) => void;
   // Lobby de parties (multi-joueurs).
   partyList: () => void;
   partyCreate: (opts: { name?: string; isPublic?: boolean; maxPlayers?: number }) => void;
@@ -467,6 +472,8 @@ export function useGame(token: string | null, confirmCombatEnd = false): UseGame
       exploration ? explorationEquip(memberId, itemId, hand) : hubEquip(memberId, itemId, hand),
     useItem: (memberId, itemId, targetId) =>
       exploration ? explorationUseItem(memberId, itemId, targetId) : hubUseItem(memberId, itemId),
+    craftTool: (memberId, toolName) =>
+      exploration ? explorationCraftTool(memberId, toolName) : hubCraftTool(memberId, toolName),
     rest: hubRest,
     sanctuary: hubSanctuary,
     // Sort de soin hors combat : en donjon, opère sur l'équipe en mémoire de
@@ -517,7 +524,7 @@ export function useGame(token: string | null, confirmCombatEnd = false): UseGame
         exitedHandlerRef.current?.();
       }
     },
-    combatSubmitStats: (choices: { characterId: string; stat?: string; evolution?: string }[]) => {
+    combatSubmitStats: (choices: { characterId: string; allocations?: Record<string, number>; evolution?: string }[]) => {
       combatSubmitStats(choices);
       // On ferme l'écran de choix dès la soumission (l'état d'exploration
       // renvoyé par le serveur confirmera la mise à jour des stats).

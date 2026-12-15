@@ -108,6 +108,27 @@ export class Party {
     this.gold = Math.floor(this.gold);
   }
 
+  /**
+   * Crée un outil ninja (parchemin) pour le membre indiqué et le place dans le
+   * **sac commun**. Seul un **Ninja** peut créer des outils (et dans la limite
+   * de sa capacité `nbToolsCap`). Délègue à `Character.craftNinjaTool` puis
+   * migre l'outil du sac individuel vers le sac commun.
+   *
+   * @returns les logs de résultat (succès ou échec).
+   */
+  craftTool(memberId: string, toolName: "Doton" | "Katon" | "Raiton" | "Hyuton" | "Futon" | "Bunshin" | "Shuriken Fuma"): string[] {
+    const member = this.members.find((m) => m.id === memberId);
+    if (!member) return ["Personnage introuvable."];
+    if (member.job.name !== "Ninja") {
+      return [`${member.name} n'est pas un Ninja : impossible de créer un outil.`];
+    }
+    const log = member.craftNinjaTool(toolName);
+    // L'outil est créé dans le sac individuel : on le migre vers le sac commun
+    // pour qu'il soit visible/utilisable par tous (et persisté avec le party).
+    this.migrateMemberBags();
+    return [log];
+  }
+
   moveTo(position: Position) {
     this.position = position;
     this.markTileVisited(position);

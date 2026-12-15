@@ -108,8 +108,16 @@ export default function PartySidebar({ state, connected, exploration, combat, my
                       src={m.avatar ? tokenUrl(m.avatar) : classTokenUrl(m.job)}
                       alt={m.job}
                       onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src =
-                          '/assets/tokens/default.png';
+                        // L'avatar stocké peut être en casse erronée (ex.
+                        // "voleur.png" alors que le fichier est "Voleur.png")
+                        // → 404 sous Docker (Linux, sensible à la casse).
+                        // On retombe sur le token de classe (corrigé), puis
+                        // sur default.png en dernier recours.
+                        const img = e.currentTarget as HTMLImageElement;
+                        const fallback = classTokenUrl(m.job);
+                        img.src = img.src === fallback
+                          ? '/assets/tokens/default.png'
+                          : fallback;
                       }}
                     />
                   )}

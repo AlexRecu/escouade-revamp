@@ -78,6 +78,10 @@ export class Monster extends Unit {
         let resultArray: string[] = [];
         let damage: number = 0;
         resultArray.push(`${this.name} attaque ${target.name} (D6 = ${roll})`);
+        // Le clone Bunshin encaisse l'attaque à la place de la cible (puis se dissipe).
+        if (target.consumeBunshin(resultArray)) {
+            return resultArray;
+        }
         if (roll > 1) {
             damage = this.atk;
             if (roll === 6) {
@@ -110,6 +114,10 @@ export class Monster extends Unit {
         // **Immunité magie** : la cible est insensible aux sorts.
         if (target.status.some(s => s.name === 'Immunité magie')) {
             resultArray.push(`${target.name} est immunisé contre la magie !`);
+            return resultArray;
+        }
+        // Le clone Bunshin encaisse l'attaque magique à la place de la cible.
+        if (target.consumeBunshin(resultArray)) {
             return resultArray;
         }
         if (roll === 1) {

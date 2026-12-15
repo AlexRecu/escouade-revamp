@@ -165,4 +165,25 @@ export const statusIcons: Record<string, IconDef> = {
       circle(ctx, 12, 20, 2, 'rgba(255,255,255,0.7)');
     },
   },
+  // ── Outil ninja (parchemin / scroll) ───────────────────────────────────
+  scroll: {
+    emoji: '📜', label: 'Outil',
+    draw(ctx) {
+      // Parchemin déroulé : feuille crème + rouleaux bois + sceau rouge.
+      const g = ctx.createLinearGradient(8, 0, 24, 0);
+      g.addColorStop(0, '#e8d8a8');
+      g.addColorStop(0.5, '#f4e8c0');
+      g.addColorStop(1, '#e0cf98');
+      rect(ctx, 9, 8, 14, 18, g as unknown as string);
+      // rouleaux haut / bas
+      circle(ctx, 9, 8, 2.5, C.wood);
+      circle(ctx, 23, 8, 2.5, C.wood);
+      circle(ctx, 9, 26, 2.5, C.wood);
+      circle(ctx, 23, 26, 2.5, C.wood);
+      // lignes de texte
+      for (let y = 12; y <= 20; y += 3) line(ctx, 12, y, 20, y, 1, C.woodLo);
+      // sceau
+      circle(ctx, 19, 22, 2, C.red);
+    },
+  },
 };

@@ -31,6 +31,12 @@ export class JobFactory {
         if (job instanceof BlackMage && Array.isArray(data.recruitedDemons)) {
             job.recruitedDemons = [...data.recruitedDemons];
         }
+        // Ninja : nombre d'outils créés + capacité max (persistés pour que la
+        // feature « outils ninja » survive à la re-persistance).
+        if (job instanceof Thief) {
+            if (typeof data.nbTools === "number") job.nbTools = data.nbTools;
+            if (typeof data.nbToolsCap === "number") job.nbToolsCap = data.nbToolsCap;
+        }
         return job;
     }
 

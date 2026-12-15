@@ -5,6 +5,7 @@ import { Monster } from "../../classes/UnitTypes/Monster";
 import { Eon } from "../../classes/UnitTypes/Eon";
 import { Position } from "../../classes/Types";
 import { isAdjacentToGoal, isOccupied } from "../../utils/PositionUtils";
+import { getSpellElement } from "../../utils/DamageUtils";
 
 /**
  * Service d'intelligence artificielle pour le combat.
@@ -160,7 +161,9 @@ export class AIService {
                 return b !== undefined && u.currentHp !== b;
             })
             .map((u) => u.id);
-        this.state.recordAction(monster.id, target.id, affected.length ? affected : [target.id], kind, name);
+        // Élément du sort (animation projectile front) : uniquement pour les sorts.
+        const spellElement = kind === "spell" ? getSpellElement(name) : undefined;
+        this.state.recordAction(monster.id, target.id, affected.length ? affected : [target.id], kind, name, spellElement);
     }
 
     /**

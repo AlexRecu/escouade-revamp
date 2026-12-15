@@ -367,6 +367,10 @@ export class Thief extends Job {
         return this.name === "Ninja"? this._nbToolsCap : undefined;
     }
 
+    set nbToolsCap(nbToolsCap: number){
+        this._nbToolsCap = nbToolsCap;
+    }
+
     /**
      * Crée un outil ninja si le ninja n'a pas atteint sa capacité maximale.
      * @returns L'outil créé, ou `null` si la capacité est atteinte (ou si le job n'est pas Ninja)

@@ -5,6 +5,7 @@ import { Item } from "../../classes/Items/Item";
 import { Quest } from "../../classes/Progression/QuestSystem";
 import { BlackMage } from "../../classes/Jobs/BlackMage";
 import { BlueMage } from "../../classes/Jobs/BlueMage";
+import { Thief } from "../../classes/Jobs/Thief";
 import { ItemFactory } from "../factory/ItemFactory";
 import { LootEngine } from "../../classes/Progression/LootEngine";
 
@@ -281,6 +282,9 @@ export class HubSerializer {
           monstronomiconLevel: this.monstronomiconLevel(m),
           // Slots d'apprentissage (Mage bleu) : { learned, slots } ou null.
           learnSlots: this.learnSlotsData(m),
+          // Outils ninja (Ninja) : nb créés + capacité max (null hors Ninja).
+          nbTools: m.job instanceof Thief ? m.job.nbTools ?? 0 : null,
+          nbToolsCap: m.job instanceof Thief ? m.job.nbToolsCap ?? 0 : null,
           // Statistiques détaillées (pour le panneau de détail du personnage).
           stats: m.stats,
           // Compétences de classe débloquées (selon le niveau de classe).

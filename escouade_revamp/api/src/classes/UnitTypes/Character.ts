@@ -14,6 +14,13 @@ import { ItemFactory } from "../../services/factory/ItemFactory";
 import { calculateDamageMultiplier, messageDamageMultiplier } from "../../utils/DamageUtils";
 import { applyStatus } from "../../utils/StatusUtils";
 
+/**
+ * Coût en PM pour **infuser** un outil ninja (création). Le Ninja doit
+ * planifier ses outils : le pool de PM se régénère au feu de camp (50 %) ou
+ * via les éthers. Ajustable ici (1 PM par outil par défaut).
+ */
+export const NINJA_TOOL_MP_COST = 1;
+
 export class Character extends Unit {
     characterLevel: number = 1;
     currentXp: number = 0;
@@ -35,6 +42,24 @@ export class Character extends Unit {
      * (ex. "Guerrier.png"). `null` = token de classe par défaut.
      */
     avatar: string | null = null;
+    /**
+     * **Points de stat non alloués** (montées de niveau reportées). Persisté
+     * en base pour qu'un bug / redémarrage ne fasse jamais perdre un point :
+     * la fenêtre de montée de niveau se réaffiche tant que ce compteur > 0.
+     * Décrémenté au fur et à mesure que le joueur alloue des stats.
+     */
+    pendingStatPoints: number = 0;
+    /**
+     * Le personnage a-t-il une **évolution de classe à choisir** ? Mis à true
+     * quand il atteint le niveau d'évolution (et n'est pas encore évolué).
+     * Persisté comme `pendingStatPoints` : le choix d'évolution est obligatoire
+     * et ne peut pas être perdu.
+     */
+    pendingEvolution: boolean = false;
+    /** Compétences débloquées par les montées en attente (affichées dans la fenêtre). */
+    pendingNewSkills: string[] = [];
+    /** Sorts débloqués par les montées en attente (affichés dans la fenêtre). */
+    pendingNewSpells: string[] = [];
     protected rightHand: Weapon | null;
     protected leftHand: Weapon | null;
     private spellsMap: Map<string, Spell> = new Map();
@@ -286,6 +311,10 @@ export class Character extends Unit {
                 resultArray.push(`${target.name} est immunisé contre la magie !`);
                 return resultArray;
             }
+            // Le clone Bunshin encaisse l'attaque magique à la place de la cible.
+            if (target.consumeBunshin(resultArray)) {
+                return resultArray;
+            }
             let damage = 0;
 
             if (this.currentMp < (spell.mpCost ?? 0)) {
@@ -428,6 +457,13 @@ export class Character extends Unit {
             const prevRight = this.rightHand;
             const prevLeft = this.leftHand;
             this.rightHand = weapon;
+            // Moine : le double armement n'est possible qu'avec **2 poings**.
+            // Si la main droite n'est plus un poing, le poing de la main
+            // gauche est déséquipé (sinon on se retrouverait avec marteau + poing).
+            if (this.job.baseName === "Moine" && this.leftHand?.weaponType === "poing" &&
+                (!weapon || weapon.weaponType !== "poing")) {
+                this.leftHand = null;
+            }
             this.syncBagWithHands(prevRight, prevLeft);
         } else {
             throw new Error(`Cannot equip this type of weapon ${weapon?.weaponType} only ${this.job.weapons}`);
@@ -749,15 +785,25 @@ export class Character extends Unit {
 
     /**
      * Crée un outil ninja et l'ajoute au sac du personnage (uniquement si le job est Ninja).
+     *
+     * **Coût en PM** : infuser l'outil de magie consomme `NINJA_TOOL_MP_COST` PM.
+     * Le Ninja doit donc planifier ses outils (et son Mana) : le pool de PM se
+     * régénère au feu de camp (50 %) ou via les éthers.
      * @param toolName Nom de l'outil ninja à créer
      * @returns Le message de résultat
      */
     craftNinjaTool(toolName: "Doton" | "Katon" | "Raiton" | "Hyuton" | "Futon" | "Bunshin" | "Shuriken Fuma"): string {
         if (this.job instanceof Thief) {
+            // Vérifie le PM **avant** de créer (sinon l'outil serait créé puis
+            // perdu si le PM est insuffisant).
+            if (this.currentMp < NINJA_TOOL_MP_COST) {
+                return `Pas assez de PM pour infuser ${toolName} (${NINJA_TOOL_MP_COST} PM requis, ${this.currentMp} dispo).` ;
+            }
             const tool = this.job.craftTool(toolName);
             if (tool) {
+                this.currentMp -= NINJA_TOOL_MP_COST;
                 this.bag.push(tool);
-                return `Nouvel outil ninja créé : ${toolName}`;
+                return `Nouvel outil ninja créé : ${toolName} (-${NINJA_TOOL_MP_COST} PM)`;
             }
             return `Impossible de créer cet outil ninja : ${toolName} (capacité atteinte)`;
         }
@@ -803,6 +849,15 @@ export class Character extends Unit {
         this.stats.mana += evolvedJob.bonuses.mana;
         this.stats.perception += evolvedJob.bonuses.perception;
         this.stats.charisma += evolvedJob.bonuses.charisma;
+        // Recalcule les PV/MP max (Endurance → PV, Mana → PM) et ajuste les
+        // PV/MP courants de la même variation : un perso plein reste plein au
+        // nouveau max (ex. Ninja Endu -1 / Mana +2 : 20 PV / 11 PM → 18 / 13).
+        const oldMaxHp = this.maxHp;
+        const oldMaxMp = this.maxMp;
+        this.maxHp = this.stats.endurance * 2 + 10;
+        this.maxMp = this.stats.mana + 10;
+        this.currentHp = Math.max(0, Math.min(this.currentHp + (this.maxHp - oldMaxHp), this.maxHp));
+        this.currentMp = Math.max(0, Math.min(this.currentMp + (this.maxMp - oldMaxMp), this.maxMp));
         // Bonus d'AP de l'évolution (ex. Samouraï : +2 AP max).
         if (evolvedJob.apBonus) {
             this.maxAp += evolvedJob.apBonus;

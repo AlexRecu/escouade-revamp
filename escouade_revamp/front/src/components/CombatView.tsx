@@ -3,6 +3,7 @@ import type { CombatState, CombatUnit } from '../types/game';
 import { classTokenUrl, monsterTokenUrl, DEFAULT_TOKEN_URL, defeatedTokenStyle, eonDemonTokenStyle } from '../utils/tokens';
 import { skillRangeLabel } from '../utils/weapons';
 import { consumableIconKey } from '../utils/consumables';
+import { spellProjectileIconKey } from '../utils/elementIcon';
 import { tileFor, type BiomeKey } from '../game/tileArt';
 import Icon from './Icon';
 import CollapsibleLog from './CollapsibleLog';
@@ -42,7 +43,7 @@ const BIOME_KEY: Record<string, BiomeKey> = {
 };
 
 /** Catégorie de sous-menu (les qui ont une liste). */
-type Submenu = 'none' | 'items' | 'skills' | 'spells' | 'eon' | 'summon';
+type Submenu = 'none' | 'items' | 'skills' | 'spells' | 'tools' | 'eon' | 'summon';
 
 /**
  * Vue de combat interactif (temps réel, tour par tour).
@@ -192,12 +193,13 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     name?: string;
     actorId: string;
     targetIds: string[];
+    element?: string;
   } | null>(null);
   useEffect(() => {
     const la = combat.lastAction;
     if (!la || la.seq === prevActionSeqRef.current) return;
     prevActionSeqRef.current = la.seq;
-    setActionFx({ kind: la.kind, name: la.name, actorId: la.actorId, targetIds: la.targetIds });
+    setActionFx({ kind: la.kind, name: la.name, actorId: la.actorId, targetIds: la.targetIds, element: la.element });
     const t = setTimeout(() => setActionFx(null), 900);
     return () => clearTimeout(t);
   }, [combat.lastAction]);
@@ -206,7 +208,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
   const statusIcon = (name: string): { k: string; emoji: string } => {
     const n = name.toLowerCase();
     if (n.includes('étourdi') || n.includes('stun') || n.includes('paralys')) return { k: 'stun', emoji: '💫' };
-    if (n.includes('endormi') || n.includes('sleep')) return { k: 'sleep', emoji: '😴' };
+    if (n.includes('endormi') || n.includes('sommeil') || n.includes('sleep')) return { k: 'sleep', emoji: '😴' };
     if (n.includes('confus')) return { k: 'confusion', emoji: '💫' };
     if (n.includes('dissipation')) return { k: 'dispel', emoji: '🌀' };
     if (n.includes('grâce') || n.includes('grace') || n.includes('soin') || n.includes('régén')) return { k: 'heal', emoji: '✨' };
@@ -297,7 +299,11 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
       return new Set(skill?.validTargets ?? []);
     }
     if (pendingAction.action === 'item') {
-      const item = actions?.items.find((i) => i.id === pendingAction.name);
+      // Les objets ET les outils ninja réutilisent l'action 'item' : on cherche
+      // l'entrée dans `items` (consommables) puis `tools` (parchemins ninja).
+      const item =
+        actions?.items.find((i) => i.id === pendingAction.name) ??
+        actions?.tools.find((i) => i.id === pendingAction.name);
       return new Set(item?.validTargets ?? []);
     }
     return new Set<string>();
@@ -342,7 +348,9 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     });
     const from = center(actor.position);
     const to = center(target.position);
-    return { from, to, key: actionFx.actorId + actionFx.targetIds.join(',') };
+    // Icône de l'élément du sort (fire, ice, …) ; fallback magie générique.
+    const iconKey = spellProjectileIconKey(actionFx.element);
+    return { from, to, iconKey, key: actionFx.actorId + actionFx.targetIds.join(',') };
   }, [actionFx, units, gridSize]);
 
   // Icône de la dernière action (potion / sort / compétence / attaque) : clé d'icône pixel-art.
@@ -475,6 +483,9 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
 
   const isOver = result !== 'ongoing';
   const isSamurai = currentUnit?.jobName === 'Samouraï';
+  // Le Ninja (Voleur évolué) n'a pas de sorts : le bouton « Sorts » devient
+  // « Outil » (parchemins ninja).
+  const isNinja = currentUnit?.jobName === 'Ninja';
 
   // Menu d'actions de l'unité courante (grille 3×2 + sous-menus + fin de tour).
   // Réutilisé par le panneau latéral (desktop) ET le bottom-sheet (mobile).
@@ -531,13 +542,25 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                   ? <><Icon k="combo" size={16} /> Combo</>
                   : <><Icon k="skill" size={16} /> Compétences</>}
               </button>
-              <button
-                className={`action-cat ${submenu === 'spells' ? 'active' : ''}`}
-                disabled={!actions.canAct || actions.spells.length === 0}
-                onClick={() => toggleSubmenu('spells')}
-              >
-                <Icon k="spell" size={16} /> Sorts
-              </button>
+              {isNinja ? (
+                /* Le Ninja n'a pas de sorts (ceux-ci appartiennent à l'Assassin) :
+                    le bouton « Sorts » est remplacé par « Outil » (parchemins). */
+                <button
+                  className={`action-cat ${submenu === 'tools' ? 'active' : ''}`}
+                  disabled={!actions.canAct || actions.tools.length === 0}
+                  onClick={() => toggleSubmenu('tools')}
+                >
+                  <Icon k="scroll" size={16} /> Outil
+                </button>
+              ) : (
+                <button
+                  className={`action-cat ${submenu === 'spells' ? 'active' : ''}`}
+                  disabled={!actions.canAct || actions.spells.length === 0}
+                  onClick={() => toggleSubmenu('spells')}
+                >
+                  <Icon k="spell" size={16} /> Sorts
+                </button>
+              )}
               {actions.canSummonEon && (
                 <button
                   className={`action-cat action-summon ${submenu === 'summon' ? 'active' : ''}`}
@@ -571,6 +594,26 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                 >
                   <Icon k={consumableIconKey(g.name) ?? 'potion'} size={16} /> {g.name}
                   {g.count > 1 && <span className="bag-count"> ×{g.count}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {submenu === 'tools' && (
+          <div className="submenu">
+            <div className="submenu-header">
+              <span>Outils</span>
+              <button className="submenu-close" onClick={() => setSubmenu('none')}>✕</button>
+            </div>
+            <div className="submenu-list">
+              {actions.tools.map((t) => (
+                <button
+                  key={t.id}
+                  className={`submenu-item ${pendingAction?.name === t.id ? 'active' : ''}`}
+                  disabled={t.validTargets.length === 0}
+                  onClick={() => launchAction('item', t.id, { item: { id: t.id, name: t.name } }, t.validTargets)}
+                >
+                  <Icon k="scroll" size={16} /> {t.name}
                 </button>
               ))}
             </div>
@@ -945,7 +988,8 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                     </div>
                   );
                 })}
-              {/* Projectile d'attaque à distance / sort (acteur → cible). */}
+              {/* Projectile d'attaque à distance / sort (acteur → cible) :
+                  icône pixel-art de l'élément du sort (fire, ice, …). */}
               {projectile && (
                 <div
                   key={projectile.key}
@@ -957,7 +1001,9 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                     ['--to-y' as string]: `${projectile.to.y}%`,
                   }}
                 >
-                  <span className="combat-projectile-core" />
+                  <span className="combat-projectile-core">
+                    <Icon k={projectile.iconKey} size={22} />
+                  </span>
                 </div>
               )}
             </div>

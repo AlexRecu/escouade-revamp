@@ -1,5 +1,16 @@
 import { Element, EonSkill, Skill } from "../classes/Types";
 import { Unit } from "../classes/UnitTypes/Unit";
+import spellData from "../config/spells_data.json";
+
+/**
+ * Renvoie l'élément d'un sort à partir de son nom (ex. "Brasier" → "Feu").
+ * Utilisé pour l'animation du projectile côté front (icône de l'élément).
+ * Retourne `""` si le sort n'existe pas ou n'a pas d'élément.
+ */
+export function getSpellElement(spellName: string): string {
+    const spell = spellData.find((s) => s.name === spellName);
+    return spell?.element ?? "";
+}
 
 export const ELEMENTAL_MULTIPLIERS: Record<Element, Record<Element, number>> = {
     "": { "Feu": 1, "Glace": 1, "Foudre": 1, "Air": 1, "Terre": 1, "Ténèbre": 0.5, "Sacré": 1, "": 1 },

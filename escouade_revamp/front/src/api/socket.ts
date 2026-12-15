@@ -94,6 +94,14 @@ export const explorationCastSpell = (casterId: string, targetId: string, spellNa
 export const explorationForgetAbility = (memberId: string, abilityName: string): void => {
   socket?.emit('exploration:forgetAbility', { memberId, abilityName });
 };
+/** Crée un outil ninja (parchemin) pendant le donjon (Ninja uniquement). */
+export const explorationCraftTool = (memberId: string, toolName: string): void => {
+  socket?.emit('exploration:craftTool', { memberId, toolName });
+};
+/** Crée un outil ninja (parchemin) en ville (Ninja uniquement). */
+export const hubCraftTool = (memberId: string, toolName: string): void => {
+  socket?.emit('hub:craftTool', { memberId, toolName });
+};
 
 // ── Combat interactif (client → serveur) ───────────────────────────────────
 
@@ -124,9 +132,10 @@ export const combatAiStep = (): void => { socket?.emit('combat:aiStep', {}); };
 export const combatFlee = (): void => { socket?.emit('combat:flee', {}); };
 /** Fin de combat : le serveur applique le butin / la défaite et renvoie l'état d'exploration. */
 export const combatEnd = (): void => { socket?.emit('combat:end', {}); };
-/** Soumet les stats choisies (et l'évolution éventuelle) pour les montées
- *  de niveau reportées. `stat` est absent sur le niveau d'évolution. */
-export const combatSubmitStats = (choices: { characterId: string; stat?: string; evolution?: string }[]): void => {
+/** Soumet les choix de stat / évolution pour les montées de niveau reportées.
+ *  Une entrée par personnage : `allocations` = { stat → nb de points à
+ *  allouer } (répartition libre, bornée par les points disponibles). */
+export const combatSubmitStats = (choices: { characterId: string; allocations?: Record<string, number>; evolution?: string }[]): void => {
   socket?.emit('combat:submitStats', { choices });
 };
 
@@ -190,19 +199,26 @@ export type EvolutionView = {
 };
 
 /** Montée de niveau reportée (stat à choisir) + compétences/sorts appris. */
+/**
+ * Montée de niveau reportée, vue pour le front. **Une entrée par personnage**
+ * (les montées multiples sont fusionnées) : `statPoints` = le nombre de points
+ * de stat à répartir (1 par montée).
+ */
 export type PendingLevelUp = {
   characterId: string;
   name: string;
+  /** Niveau final du personnage (après les montées). */
   level: number;
-  /** Compétences débloquées par cette montée (diff avant/après). */
+  /** Nombre de **points de stat à répartir** (1 par montée de niveau). */
+  statPoints: number;
+  /** Compétences débloquées par les montées en attente. */
   newSkills?: string[];
-  /** Sorts débloqués par cette montée (diff avant/après). */
+  /** Sorts débloqués par les montées en attente. */
   newSpells?: string[];
   /** Évolutions de classe disponibles (niveau requis atteint, pas encore évolué). */
   evolutions?: EvolutionView[];
-  /** true si cette montée est le niveau d'évolution : le joueur choisit une
-   *  évolution (obligatoire) au lieu d'un point de stat. */
-  evolutionLevel?: boolean;
+  /** true si le joueur doit choisir une **évolution** (obligatoire). */
+  evolution?: boolean;
 };
 
 /** Émis après une victoire avec montée de niveau : les montées reportées

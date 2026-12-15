@@ -129,5 +129,28 @@ describe("Monk Class Tests", () => {
         monk.useAbilityByName("Chakra", [ally]);
         expect(ally.status).toStrictEqual([]);
     });
+
+    test("equipRightHand : le moine perd son poing gauche si la main droite n'est plus un poing", () => {
+        // Le moine tient 2 poings (double armement).
+        const fistL = new Knuckles("fistL", "Poing G", "", 0, 0, 2, "");
+        monk.equipLeftHand(fistL);
+        expect(monk.rightHandWeapon?.weaponType).toBe("poing");
+        expect(monk.leftHandWeapon?.weaponType).toBe("poing");
+
+        // Il équipe un marteau en main droite : le poing gauche doit être déséquipé.
+        const hammer = new Hammer("hammer1", "Marteau", "", 0, 0, 3, "");
+        monk.equipRightHand(hammer);
+        expect(monk.rightHandWeapon?.weaponType).toBe("marteau");
+        expect(monk.leftHandWeapon).toBeNull();
+    });
+
+    test("equipRightHand : le moine garde son poing gauche si la main droite reste un poing", () => {
+        const fistL = new Knuckles("fistL2", "Poing G", "", 0, 0, 2, "");
+        monk.equipLeftHand(fistL);
+        const fistR = new Knuckles("fistR2", "Poing D", "", 0, 0, 2, "");
+        monk.equipRightHand(fistR);
+        expect(monk.rightHandWeapon?.weaponType).toBe("poing");
+        expect(monk.leftHandWeapon?.weaponType).toBe("poing");
+    });
 });
 

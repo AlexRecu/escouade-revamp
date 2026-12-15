@@ -12,8 +12,10 @@ export interface LootResult {
   xp: number;
   logs: string[];
   /** Les montées de niveau obtenues (personnage + stat choisie). `stat` est
-   *  `null` quand le choix est **reporté** (écran de choix après combat). */
-  levelUps: { character: Character; stat: keyof Statistics | null }[];
+   *  `null` quand le choix est **reporté** (écran de choix après combat).
+   *  `level` = le niveau atteint par **cette** montée (pour afficher « Niveau 7 »
+   *  puis « Niveau 8 » quand un perso gagne plusieurs niveaux d'un coup). */
+  levelUps: { character: Character; stat: keyof Statistics | null; level?: number }[];
 }
 
 /**
@@ -136,17 +138,21 @@ export class LootEngine {
       // débloque les compétences/sorts/pactes et l'évolution (niveau 20).
       character.job.jobLevel += 1;
       count++;
+      // Niveau atteint par **cette** montée (après incrément) : permet au front
+      // d'afficher « Niveau 7 » puis « Niveau 8 » quand un perso gagne plusieurs
+      // niveaux d'un coup (sinon les deux montées afficheraient le niveau final).
+      const reachedLevel = character.characterLevel;
       if (deferStats) {
         // Le choix de la stat est **reporté** : le front affiche un écran de
         // choix après le combat et le serveur applique la stat via
         // `applyPendingStat`. On enregistre la montée sans stat choisie.
-        levelUps.push({ character, stat: null as unknown as keyof Statistics });
+        levelUps.push({ character, stat: null as unknown as keyof Statistics, level: reachedLevel });
         logs.push(`${character.name} monte au niveau ${character.characterLevel} !`);
       } else {
         const stat = statChoices(character);
         character.stats[stat] += 1;
         this.recalcMaxFromStats(character);
-        levelUps.push({ character, stat });
+        levelUps.push({ character, stat, level: reachedLevel });
         logs.push(`${character.name} monte au niveau ${character.characterLevel} et gagne +1 ${stat} !`);
       }
     }

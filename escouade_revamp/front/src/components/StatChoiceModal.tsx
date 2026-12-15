@@ -5,13 +5,13 @@ import Icon from './Icon';
 import { classTokenUrl } from '../utils/tokens';
 
 type Props = {
-  /** Montées de niveau reportées (une entrée = un +1 stat à choisir). */
+  /** Montées de niveau reportées (**une entrée par personnage**, points à répartir). */
   levelUps: PendingLevelUp[];
   /** Membres fusionnés (stats/PV/MP à jour) pour afficher les valeurs courantes. */
   members: PartyMember[];
-  /** Soumet les stats choisies (une par montée) + l'évolution éventuelle.
-   *  `stat` est absent sur le niveau d'évolution (où l'évolution est obligatoire). */
-  onSubmit: (choices: { characterId: string; stat?: string; evolution?: string }[]) => void;
+  /** Soumet les choix : `allocations` = { stat → nb de points } (répartition
+   *  libre) + l'évolution éventuelle (obligatoire si `lu.evolution`). */
+  onSubmit: (choices: { characterId: string; allocations?: Record<string, number>; evolution?: string }[]) => void;
 };
 
 /**
@@ -125,26 +125,43 @@ function EvolutionCollapse({
  * n'est appliqué qu'à la validation.
  */
 export default function StatChoiceModal({ levelUps, members, onSubmit }: Props) {
-  // Choix par montée : clé = index de la montée, valeur = stat choisie.
-  const [choices, setChoices] = useState<Record<number, keyof Statistics | null>>({});
-  // Choix d'évolution par personnage : clé = characterId, valeur = nom de
-  // l'évolution choisie. **Obligatoire** sur le niveau d'évolution (pas de
-  // « Aucune ») : l'évolution donne déjà des bonus de stats, le joueur ne
-  // choisit pas de stat sur ce niveau.
+  // Répartition **libre** : allocations[characterId][stat] = nb de points
+  // alloués à cette stat. Le joueur clique sur une stat pour +1 point.
+  const [allocations, setAllocations] = useState<Record<string, Record<string, number>>>({});
+  // Choix d'évolution par personnage (obligatoire si `lu.evolution`).
   const [evolutionChoices, setEvolutionChoices] = useState<Record<string, string>>({});
 
-  // Une montée est un « niveau d'évolution » si le back l'a marquée
-  // (evolutionLevel) et qu'il y a des évolutions disponibles.
-  const isEvolutionLevel = (lu: PendingLevelUp) => !!lu.evolutionLevel && !!lu.evolutions?.length;
+  // Le perso doit choisir une évolution (obligatoire) s'il y a des
+  // évolutions disponibles.
+  const isEvolutionLevel = (lu: PendingLevelUp) => !!lu.evolution && !!lu.evolutions?.length;
 
-  // Validation : chaque montée doit être résolue — soit une stat (montée
-  // normale), soit une évolution (niveau d'évolution).
-  const allChosen = levelUps.every((lu, i) =>
-    isEvolutionLevel(lu) ? evolutionChoices[lu.characterId] != null : choices[i] != null
+  const allocatedFor = (characterId: string) =>
+    Object.values(allocations[characterId] ?? {}).reduce((a, b) => a + b, 0);
+  const remainingFor = (lu: PendingLevelUp) => lu.statPoints - allocatedFor(lu.characterId);
+
+  // Validation : chaque perso a réparti **tous** ses points ET (si évolution
+  // disponible) a choisi une évolution.
+  const allChosen = levelUps.every(
+    (lu) => remainingFor(lu) === 0 && (!isEvolutionLevel(lu) || evolutionChoices[lu.characterId] != null)
   );
 
-  const pick = (index: number, stat: keyof Statistics) => {
-    setChoices((prev) => ({ ...prev, [index]: stat }));
+  const addPoint = (characterId: string, stat: keyof Statistics) => {
+    setAllocations((prev) => {
+      const forChar = { ...(prev[characterId] ?? {}) };
+      forChar[stat] = (forChar[stat] ?? 0) + 1;
+      return { ...prev, [characterId]: forChar };
+    });
+  };
+
+  const removePoint = (characterId: string, stat: keyof Statistics) => {
+    setAllocations((prev) => {
+      const forChar = { ...(prev[characterId] ?? {}) };
+      const cur = forChar[stat] ?? 0;
+      if (cur <= 0) return prev;
+      if (cur === 1) delete forChar[stat];
+      else forChar[stat] = cur - 1;
+      return { ...prev, [characterId]: forChar };
+    });
   };
 
   const pickEvolution = (characterId: string, name: string) => {
@@ -154,11 +171,15 @@ export default function StatChoiceModal({ levelUps, members, onSubmit }: Props) 
   const submit = () => {
     if (!allChosen) return;
     onSubmit(
-      levelUps.map((lu, i) => {
-        if (isEvolutionLevel(lu)) {
-          return { characterId: lu.characterId, evolution: evolutionChoices[lu.characterId] };
-        }
-        return { characterId: lu.characterId, stat: choices[i] as string };
+      levelUps.map((lu) => {
+        const alloc = allocations[lu.characterId] ?? {};
+        const clean: Record<string, number> = {};
+        for (const [k, v] of Object.entries(alloc)) if (v > 0) clean[k] = v;
+        return {
+          characterId: lu.characterId,
+          allocations: Object.keys(clean).length ? clean : undefined,
+          evolution: isEvolutionLevel(lu) ? evolutionChoices[lu.characterId] : undefined,
+        };
       })
     );
   };
@@ -168,29 +189,32 @@ export default function StatChoiceModal({ levelUps, members, onSubmit }: Props) 
       <div className="stat-choice-modal">
         <h3>🎉 Montée de niveau !</h3>
         <p className="stat-choice-intro">
-          Choisissez une statistique à augmenter pour chaque montée de niveau.
+          Répartissez vos points de stat (clic sur une stat = +1 point).
           {levelUps.some(isEvolutionLevel) && (
-            <> Au niveau d'évolution, choisissez une évolution de classe (obligatoire).</>
+            <> Choisissez aussi votre évolution de classe (obligatoire).</>
           )}
         </p>
 
-        {levelUps.map((lu, i) => {
+        {levelUps.map((lu) => {
           const member = members.find((m) => m.id === lu.characterId);
           const stats = member?.stats;
-          const selected = choices[i];
+          const alloc = allocations[lu.characterId] ?? {};
+          const remaining = remainingFor(lu);
+          const allocEndu = alloc['endurance'] ?? 0;
+          const allocMana = alloc['mana'] ?? 0;
 
-          // Impact prévisualisé : la stat sélectionnée +1, et PV/MP si Endu/Mana.
-          const previewHp = selected === 'endurance' && stats ? (stats.endurance + 1) * 2 + 10 : null;
-          const previewMp = selected === 'mana' && stats ? (stats.mana + 1) + 10 : null;
+          // Aperçu PV/MP si des points sont alloués à Endurance / Mana.
+          const previewHp = allocEndu > 0 && stats ? (stats.endurance + allocEndu) * 2 + 10 : null;
+          const previewMp = allocMana > 0 && stats ? (stats.mana + allocMana) + 10 : null;
 
           return (
-            <div key={`${lu.characterId}-${i}`} className="stat-choice-block">
+            <div key={lu.characterId} className="stat-choice-block">
               <div className="stat-choice-title">
                 <span className="stat-choice-name">{lu.name}</span>
                 <span className="stat-choice-level">Niveau {lu.level}</span>
               </div>
 
-              {/* PV / MP courants (avec aperçu en vert si Endu/Mana sélectionné). */}
+              {/* PV / MP courants (avec aperçu en vert si Endu/Mana alloués). */}
               {member && (
                 <div className="stat-choice-vitals">
                   <span className="stat-choice-vital">
@@ -208,8 +232,7 @@ export default function StatChoiceModal({ levelUps, members, onSubmit }: Props) 
                 </div>
               )}
 
-              {/* Nouvelles capacités débloquées par cette montée (compétences
-                  et/ou sorts) : le joueur sait ce qu'il a appris. */}
+              {/* Nouvelles capacités débloquées par les montées en attente. */}
               {(lu.newSkills?.length || lu.newSpells?.length) && (
                 <div className="stat-choice-learned">
                   <span className="stat-choice-learned-label">
@@ -226,9 +249,8 @@ export default function StatChoiceModal({ levelUps, members, onSubmit }: Props) 
                 </div>
               )}
 
-              {/* Niveau d'évolution : le joueur choisit une évolution
-                  (obligatoire) via des collapses. Pas de point de stat. */}
-              {isEvolutionLevel(lu) ? (
+              {/* Évolution (obligatoire) : d'abord, avant les points. */}
+              {isEvolutionLevel(lu) && (
                 <div className="stat-choice-evolution-collapses">
                   <span className="stat-choice-evolution-label">
                     <Icon k="skill" size={14} /> Choisissez votre évolution :
@@ -242,30 +264,50 @@ export default function StatChoiceModal({ levelUps, members, onSubmit }: Props) 
                     />
                   ))}
                 </div>
-              ) : (
-                /* Grille des 7 stats avec valeurs courantes + aperçu. */
-                <div className="stat-choice-grid">
-                  {STAT_META.map((s) => {
-                    const current = stats?.[s.key] ?? 0;
-                    const isSelected = selected === s.key;
-                    const preview = isSelected ? current + 1 : null;
-                    return (
-                      <button
-                        key={s.key}
-                        className={`stat-choice-btn ${isSelected ? 'active' : ''}`}
-                        title={s.desc}
-                        onClick={() => pick(i, s.key)}
-                      >
-                        <span className="stat-choice-short">{s.short}</span>
-                        <span className="stat-choice-label">{s.label}</span>
-                        <span className={`stat-choice-value ${preview != null ? 'stat-choice-value-preview' : ''}`}>
-                          {current}
-                          {preview != null && <em> → {preview}</em>}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+              )}
+
+              {/* Points de stat à répartir (si le perso en a). */}
+              {lu.statPoints > 0 && (
+                <>
+                  <div className="stat-choice-points">
+                    <span className="stat-choice-points-label">Points à répartir :</span>
+                    <span className={`stat-choice-points-count ${remaining === 0 ? 'done' : ''}`}>
+                      {remaining}
+                    </span>
+                  </div>
+                  <div className="stat-choice-grid">
+                    {STAT_META.map((s) => {
+                      const current = stats?.[s.key] ?? 0;
+                      const allocated = alloc[s.key] ?? 0;
+                      return (
+                        <div key={s.key} className="stat-choice-btn-wrap">
+                          <button
+                            className={`stat-choice-btn ${allocated > 0 ? 'active' : ''}`}
+                            title={s.desc}
+                            disabled={remaining <= 0}
+                            onClick={() => addPoint(lu.characterId, s.key)}
+                          >
+                            <span className="stat-choice-short">{s.short}</span>
+                            <span className="stat-choice-label">{s.label}</span>
+                            <span className={`stat-choice-value ${allocated > 0 ? 'stat-choice-value-preview' : ''}`}>
+                              {current}
+                              {allocated > 0 && <em> → {current + allocated}</em>}
+                            </span>
+                          </button>
+                          {allocated > 0 && (
+                            <button
+                              className="stat-choice-minus"
+                              title="Retirer un point"
+                              onClick={() => removePoint(lu.characterId, s.key)}
+                            >
+                              −
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </div>
           );

@@ -50,8 +50,10 @@ describe("Invocation de démon (Démoniste, mode auto)", () => {
     expect(demon).toBeDefined();
     expect(demon.position).toEqual(demonist.position);
     expect(demon.summoner).toBe(demonist);
-    // Le coût en Mana a été déduit (4).
-    expect(demonist.currentMp).toBe(8);
+    // Le coût en Mana a été déduit (4). Le démoniste est créé plein (12/12) ;
+    // l'évolution en Démoniste (Mana +4) recalcule le max PM à 16 et le laisse
+    // plein (16), puis l'invocation déduit 4 → 12.
+    expect(demonist.currentMp).toBe(12);
   });
 
   test("summonDemon : refuse si le démoniste est déjà masqué", () => {

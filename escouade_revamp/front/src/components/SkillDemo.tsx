@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PartyMember } from '../types/game';
 import { classTokenUrl, monsterTokenUrl } from '../utils/tokens';
+import { spellProjectileIconKey } from '../utils/elementIcon';
 import Icon from './Icon';
 
 /**
@@ -56,6 +57,11 @@ type DemoStep = {
   units: Record<UnitKey, UnitState>;
   /** Durée de l'étape en ms (défaut 1600). */
   ms?: number;
+  /**
+   * Projectile élémentaire (sorts) : icône qui part de l'unité `from` vers
+   * l'unité `to` pendant cette étape. Les positions sont lues dans `units`.
+   */
+  projectile?: { from: UnitKey; to: UnitKey; icon: string };
 };
 
 /**
@@ -142,7 +148,7 @@ function classifyEffect(a: DemoAbility): 'damage' | 'heal' | 'status' | 'neutral
  * sort). Scripts spécifiques d'abord, sinon fallback générique **data-driven**
  * (portée, déplacement, type d'effet, coût PV).
  */
-function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
+function getSkillDemoScript(skill: DemoAbility, heroName: string, kind: 'skill' | 'spell' = 'skill'): DemoStep[] {
   const u = baseUnits();
   const e1 = ENEMY_NAMES[0];
   const e2 = ENEMY_NAMES[1];
@@ -275,7 +281,12 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
     });
   }
 
-  // Lancement.
+  // Lancement. Pour un **sort** ciblant un ennemi, on anime un projectile
+  // élémentaire (icône de l'élément) qui part du héros vers la cible.
+  const statusName0 = Array.isArray(skill.status) ? skill.status[0]?.name : (skill.status as { name?: string } | null)?.name;
+  const spellProjectile = kind === 'spell' && isEnemy
+    ? { from: 'hero' as UnitKey, to: 'e1' as UnitKey, icon: spellProjectileIconKey(skill.element, statusName0) }
+    : undefined;
   steps.push({
     log: isEnemy || isAlly ? `${heroName} utilise ${skill.name} sur ${targetName}.` : `${heroName} utilise ${skill.name}.`,
     units: {
@@ -284,6 +295,7 @@ function getSkillDemoScript(skill: DemoAbility, heroName: string): DemoStep[] {
       e1: isEnemy ? { ...u.e1, active: true } : u.e1,
     },
     ms: 1600,
+    ...(spellProjectile ? { projectile: spellProjectile } : {}),
   });
 
   // Effet principal.
@@ -368,7 +380,7 @@ type Props = {
  * ennemis) + journal synchronisé, rejouée en boucle.
  */
 export default function SkillDemo({ member, skill, kind = 'skill' }: Props) {
-  const steps = useMemo(() => getSkillDemoScript(skill, member.name), [skill, member.name]);
+  const steps = useMemo(() => getSkillDemoScript(skill, member.name, kind), [skill, member.name, kind]);
   const [stepIndex, setStepIndex] = useState(0);
   const journalRef = useRef<HTMLDivElement>(null);
 
@@ -422,10 +434,29 @@ export default function SkillDemo({ member, skill, kind = 'skill' }: Props) {
   };
 
   const kindLabel = kind === 'spell' ? 'du sort' : 'de la compétence';
+  // Projectile élémentaire de l'étape courante (sorts) : icône qui part de
+  // l'unité `from` vers l'unité `to` (positions lues dans `step.units`).
+  const proj = step.projectile;
+  const projFrom = proj ? step.units[proj.from] : null;
+  const projTo = proj ? step.units[proj.to] : null;
   return (
     <div className="skill-demo">
       <div className="skill-demo-scene" aria-label={`Démo ${kindLabel} ${skill.name}`}>
         {(['hero', 'e1', 'e2'] as UnitKey[]).map(renderUnit)}
+        {proj && projFrom && projTo && (
+          <div
+            key={`proj-${stepIndex}`}
+            className="skill-demo-projectile"
+            style={{
+              ['--from-x' as string]: `${(projFrom.col + 0.5) * 25}%`,
+              ['--from-y' as string]: `${(projFrom.row + 0.5) * 25}%`,
+              ['--to-x' as string]: `${(projTo.col + 0.5) * 25}%`,
+              ['--to-y' as string]: `${(projTo.row + 0.5) * 25}%`,
+            }}
+          >
+            <Icon k={proj.icon} size={22} />
+          </div>
+        )}
       </div>
       <div className="skill-demo-journal" ref={journalRef}>
         {steps.map((st, i) => (

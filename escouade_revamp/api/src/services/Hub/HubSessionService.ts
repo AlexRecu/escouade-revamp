@@ -286,6 +286,21 @@ export class HubSessionService {
   }
 
   /**
+   * Crée un outil ninja (parchemin) pour le membre indiqué (mode solo). Seul
+   * un Ninja peut en créer (limite `nbToolsCap`). Persiste (outil + compteur).
+   */
+  static async craftTool(
+    playerId: string,
+    memberId: string,
+    toolName: "Doton" | "Katon" | "Raiton" | "Hyuton" | "Futon" | "Bunshin" | "Shuriken Fuma"
+  ): Promise<{ logs: string[]; state: any }> {
+    const session = this.require(playerId);
+    const logs = session.party.craftTool(memberId, toolName);
+    await this.persist(playerId, session);
+    return { logs, state: this.serialize(session) };
+  }
+
+  /**
    * Tableau des quêtes : liste les quêtes disponibles.
    */
   static async questBoard(playerId: string): Promise<{ quests: any[] }> {

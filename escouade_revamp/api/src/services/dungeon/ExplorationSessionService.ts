@@ -165,6 +165,15 @@ export class ExplorationSessionService {
     return DungeonInteraction.forgetAbility(this.require(sessionKey), memberId, abilityName);
   }
 
+  /** Crée un outil ninja (parchemin) pour le membre indiqué (donjon). */
+  static async craftTool(
+    sessionKey: string,
+    memberId: string,
+    toolName: "Doton" | "Katon" | "Raiton" | "Hyuton" | "Futon" | "Bunshin" | "Shuriken Fuma"
+  ): Promise<any> {
+    return DungeonInteraction.craftTool(this.require(sessionKey), memberId, toolName);
+  }
+
   // ── Sortie du donjon ─────────────────────────────────────────────────────
 
   /**

@@ -661,6 +661,21 @@ export class PartyRoomService {
     return { logs, state: this.serializeRoom(room, session) };
   }
 
+  /**
+   * Crée un outil ninja (parchemin) pour le membre indiqué (mode room). Seul
+   * un Ninja peut en créer (limite `nbToolsCap`). Persiste (outil + compteur).
+   */
+  static async craftTool(
+    roomId: string,
+    memberId: string,
+    toolName: "Doton" | "Katon" | "Raiton" | "Hyuton" | "Futon" | "Bunshin" | "Shuriken Fuma"
+  ): Promise<{ logs: string[]; state: any }> {
+    const { room, session } = await this.getHubState(roomId);
+    const logs = session.party.craftTool(memberId, toolName);
+    await this.persistRoom(roomId, session);
+    return { logs, state: this.serializeRoom(room, session) };
+  }
+
   static async questBoard(roomId: string): Promise<{ quests: any[] }> {
     const { session } = await this.getHubState(roomId);
     const recruited = HubSerializer.recruitedDemons(session.party);

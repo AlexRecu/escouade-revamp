@@ -15,6 +15,7 @@ import { QuestService } from "../Progression/QuestService";
 import { HuntQuestService } from "../Progression/HuntQuestService";
 import { BlackMage } from "../../classes/Jobs/BlackMage";
 import { BlueMage } from "../../classes/Jobs/BlueMage";
+import { Tools } from "../../classes/Items/Tools";
 import {
   ExplorationSessionService,
   DungeonSession,
@@ -166,6 +167,8 @@ export interface ActionsView {
   spells: SpellView[];
   skills: SkillView[];
   items: ItemView[];
+  /** Outils ninja (parchemins) du sac commun — cible **ennemie**. Vide hors Ninja. */
+  tools: ItemView[];
   canFlee: boolean;
   /** Compétences de l'Eon courant (coût en PT). Vide si l'unité n'est pas un Eon. */
   eonSkills: EonSkillView[];
@@ -216,6 +219,8 @@ export interface CombatStateView {
     targetIds: string[];
     kind: "attack" | "spell" | "skill" | "item" | "combo";
     name?: string;
+    /** Élément du sort (animation projectile front). */
+    element?: string;
     seq: number;
   } | null;
 }
@@ -248,6 +253,13 @@ interface CombatSession {
    *  par `applyEnd` en cas de victoire avec montée, consommées par
    *  `submitStatChoices`. Une entrée = une montée = un +1 stat à choisir. */
   pendingLevelUps?: PendingLevelUpView[];
+  /**
+   * La fin de combat a-t-elle déjà été appliquée ? En mode multi, chaque front
+   * envoie `combat:end` → `applyEnd` est appelé une fois par joueur. Ce flag
+   * rend `applyEnd` idempotent : le butin / la fin ne s'appliquent qu'une fois
+   * (sinon l'or/XP serait distribué N fois et les logs émis N fois).
+   */
+  endApplied?: boolean;
 }
 
 /** Évolution de classe proposée au front (fenêtre d'évolution). */
@@ -271,20 +283,27 @@ export interface EvolutionView {
 }
 
 /** Montée de niveau reportée, vue pour le front (écran de choix de stat). */
+/**
+ * Montée de niveau reportée, vue pour le front (écran de choix de stat).
+ * **Une entrée par personnage** (les montées multiples sont fusionnées) :
+ * `statPoints` = le nombre de points de stat à répartir (1 par montée).
+ */
 export interface PendingLevelUpView {
   characterId: string;
   name: string;
+  /** Niveau final du personnage (après les montées). */
   level: number;
-  /** Compétences débloquées par cette montée (diff avant/après `jobLevel`). */
+  /** Nombre de **points de stat à répartir** (1 par montée de niveau). */
+  statPoints: number;
+  /** Compétences débloquées par les montées en attente. */
   newSkills?: string[];
-  /** Sorts débloqués par cette montée (diff avant/après `jobLevel`). */
+  /** Sorts débloqués par les montées en attente. */
   newSpells?: string[];
-  /** Évolutions de classe **disponibles** pour ce personnage (niveau requis
-   *  atteint, pas encore évolué) : le front propose le choix d'évolution. */
+  /** Évolutions de classe **disponibles** (niveau d'évolution atteint, pas
+   *  encore évolué) : le front propose le choix d'évolution. */
   evolutions?: EvolutionView[];
-  /** true si cette montée est le **niveau d'évolution** : le joueur choisit
-   *  une évolution (obligatoire) au lieu d'un point de stat. */
-  evolutionLevel?: boolean;
+  /** true si le joueur doit choisir une **évolution** (obligatoire). */
+  evolution?: boolean;
 }
 
 /**
@@ -326,17 +345,10 @@ export class CombatSessionService {
     exploration: DungeonSession,
     encounter: Encounter
   ): CombatStateView {
-    // On nettoie une éventuelle session précédente. S'il restait des montées
-    // de niveau **reportées** (stat non choisie, ex. le joueur a enchaîné une
-    // nouvelle rencontre sans passer par l'écran de choix), on les applique
-    // avec une stat par défaut (Force) pour ne pas perdre le bonus.
-    const prev = this.sessions.get(sessionKey);
-    if (prev?.pendingLevelUps?.length) {
-      prev.pendingLevelUps.forEach((p) => {
-        const c = exploration.party.members.find((m) => m.id === p.characterId);
-        if (c) LootEngine.applyPendingStat(c, "strength");
-      });
-    }
+    // On nettoie une éventuelle session précédente. Les points de stat non
+    // alloués sont **persistés sur les personnages** (`pendingStatPoints`) :
+    // si le joueur enchaîne un combat sans passer par l'écran de choix, ils ne
+    // sont pas perdus (la fenêtre se réaffichera après le combat suivant).
     this.sessions.delete(sessionKey);
 
     const units: Unit[] = [];
@@ -392,15 +404,8 @@ export class CombatSessionService {
     exploration: DungeonSession,
     demonName: string
   ): CombatStateView {
-    // On nettoie une éventuelle session précédente (montées reportées → stat
-    // par défaut, comme dans `startCombat`).
-    const prev = this.sessions.get(sessionKey);
-    if (prev?.pendingLevelUps?.length) {
-      prev.pendingLevelUps.forEach((p) => {
-        const c = exploration.party.members.find((m) => m.id === p.characterId);
-        if (c) LootEngine.applyPendingStat(c, "strength");
-      });
-    }
+    // On nettoie une éventuelle session précédente. Les points de stat non
+    // alloués sont persistés sur les personnages (pas perdus, cf. startCombat).
     this.sessions.delete(sessionKey);
 
     const units: Unit[] = [];
@@ -675,6 +680,104 @@ export class CombatSessionService {
   }
 
   /**
+   * Fusionne les montées reportées **par personnage** et **persiste** les
+   * points de stat non alloués sur les personnages (en base, via
+   * `pendingStatPoints` / `pendingEvolution`).
+   *
+   * - Une entrée par personnage (les montées multiples sont regroupées).
+   * - `statPoints` = nombre de points à répartir (1 par montée, moins 1 si le
+   *   perso doit choisir une évolution — le niveau d'évolution ne donne pas de
+   *   point de stat).
+   * - Les points sont persistés sur le personnage pour qu'un bug / redémarrage
+   *   ne les fasse jamais perdre (la fenêtre se réaffiche tant que > 0).
+   */
+  private static persistPendingLevelUps(
+    party: Party,
+    pending: { character: Character; stat: keyof import("../../classes/Types").Statistics | null; level?: number }[],
+    skillsBefore: Map<string, Set<string>>,
+    spellsBefore: Map<string, Set<string>>
+  ): PendingLevelUpView[] {
+    // Regrouper les montées par personnage (compter le nombre de montées).
+    const countByChar = new Map<string, number>();
+    for (const lu of pending) {
+      countByChar.set(lu.character.id, (countByChar.get(lu.character.id) ?? 0) + 1);
+    }
+    const views: PendingLevelUpView[] = [];
+    for (const [charId, count] of countByChar) {
+      const c = party.members.find((m) => m.id === charId);
+      if (!c) continue;
+      // Nouvelles capacités débloquées (diff avant/après la montée).
+      const beforeSkills = skillsBefore.get(c.id) ?? new Set<string>();
+      const beforeSpells = spellsBefore.get(c.id) ?? new Set<string>();
+      const newSkills = c.job.getAvailableAbilities().map((s) => s.name).filter((n) => !beforeSkills.has(n));
+      const newSpells = c.job.getAvailableSpells().filter((n) => !beforeSpells.has(n));
+      // Évolutions disponibles (niveau d'évolution atteint, pas encore évolué).
+      const evolutions: EvolutionView[] = c.availableEvolutions().map((e) => ({
+        name: e.name,
+        specialAbility: e.specialAbility,
+        description: e.description,
+        bonuses: e.bonuses,
+        ...(e.apBonus ? { apBonus: e.apBonus } : {}),
+        skills: e.skills.map((s) => ({ level: s.level, name: s.skill.name, description: s.skill.description })),
+        spells: e.spells.map((s) => ({ level: s.level, name: s.spell })),
+      }));
+      const hasEvolution = evolutions.length > 0;
+      // Le niveau d'évolution ne donne pas de point de stat : on retire 1 point
+      // si le perso doit choisir une évolution.
+      const statPoints = Math.max(0, count - (hasEvolution ? 1 : 0));
+      // **Persistance** : les points non alloués sont stockés sur le personnage
+      // (en base) pour survivre à un bug / redémarrage.
+      c.pendingStatPoints += statPoints;
+      if (hasEvolution) c.pendingEvolution = true;
+      c.pendingNewSkills = Array.from(new Set([...c.pendingNewSkills, ...newSkills]));
+      c.pendingNewSpells = Array.from(new Set([...c.pendingNewSpells, ...newSpells]));
+      views.push({
+        characterId: c.id,
+        name: c.name,
+        level: c.characterLevel,
+        statPoints,
+        ...(newSkills.length > 0 ? { newSkills } : {}),
+        ...(newSpells.length > 0 ? { newSpells } : {}),
+        ...(evolutions.length > 0 ? { evolutions } : {}),
+        ...(hasEvolution ? { evolution: true } : {}),
+      });
+    }
+    return views;
+  }
+
+  /**
+   * Construit la vue des montées en attente **depuis les personnages** (points
+   * persistés). Utilisé à la reconnexion pour réafficher la fenêtre tant que
+   * des points / une évolution restent à choisir.
+   */
+  static buildPendingLevelUpsFromParty(party: Party): PendingLevelUpView[] {
+    const views: PendingLevelUpView[] = [];
+    for (const c of party.members) {
+      if (c.pendingStatPoints <= 0 && !c.pendingEvolution) continue;
+      const evolutions: EvolutionView[] = c.availableEvolutions().map((e) => ({
+        name: e.name,
+        specialAbility: e.specialAbility,
+        description: e.description,
+        bonuses: e.bonuses,
+        ...(e.apBonus ? { apBonus: e.apBonus } : {}),
+        skills: e.skills.map((s) => ({ level: s.level, name: s.skill.name, description: s.skill.description })),
+        spells: e.spells.map((s) => ({ level: s.level, name: s.spell })),
+      }));
+      views.push({
+        characterId: c.id,
+        name: c.name,
+        level: c.characterLevel,
+        statPoints: c.pendingStatPoints,
+        ...(c.pendingNewSkills.length > 0 ? { newSkills: c.pendingNewSkills } : {}),
+        ...(c.pendingNewSpells.length > 0 ? { newSpells: c.pendingNewSpells } : {}),
+        ...(evolutions.length > 0 ? { evolutions } : {}),
+        ...(c.pendingEvolution ? { evolution: true } : {}),
+      });
+    }
+    return views;
+  }
+
+  /**
    * Applique la fin du combat (butin / défaite), persiste l'équipe et supprime
    * la session de combat.
    *
@@ -684,6 +787,12 @@ export class CombatSessionService {
   static async applyEnd(sessionKey: string): Promise<{ state: any; logs: string[]; exited?: boolean; pendingLevelUps?: PendingLevelUpView[]; gameOver?: GameOverRecap }> {
     const session = this.sessions.get(sessionKey);
     if (!session) throw new Error("Aucun combat en cours.");
+    // **Idempotence** : en mode multi, chaque front envoie `combat:end` →
+    // `applyEnd` est appelé une fois par joueur. On n'applique le butin / la
+    // fin qu'une seule fois (sinon l'or/XP serait distribué N fois et les logs
+    // émis N fois). Les appels suivants renvoient un résultat vide.
+    if (session.endApplied) return { state: null, logs: [], exited: false };
+    session.endApplied = true;
     const { battle, exploration } = session;
     const result = battle.result;
     const logs: string[] = [];
@@ -703,7 +812,9 @@ export class CombatSessionService {
       const defeated = battle.combatState.enemies.filter(
         (u) => u instanceof Monster && u.isDead()
       ) as Monster[];
-      logs.push("🏆 Victoire !");
+      // Message de victoire : loggé ici (logs de fin de combat) pour que le
+      // front l'affiche avec le style « loot » (comme les lignes de butin).
+      logs.push("🏆 Victoire ! Tous les ennemis ont été vaincus.");
       if (defeated.length > 0) {
         // Compétences/sorts disponibles **avant** la montée de niveau : on en
         // fait la différence après pour détecter ce que le personnage a appris
@@ -729,45 +840,13 @@ export class CombatSessionService {
         logs.push(...hunt.logs);
         // Montées reportées (stat = null) → à choisir par le joueur.
         // Butin de combat + paliers de quête de chasse (les deux reportés).
+        // **Fusion par personnage** : les montées multiples d'un même perso sont
+        // regroupées en une seule entrée (compteur de points), et les points
+        // sont **persistés sur le personnage** (en base) pour qu'un bug /
+        // redémarrage ne les fasse jamais perdre.
         const pending = [...loot.levelUps, ...hunt.levelUps].filter((lu) => lu.stat === null);
         if (pending.length > 0) {
-          pendingLevelUps = pending.map((lu) => {
-            const c = lu.character;
-            const beforeSkills = skillsBefore.get(c.id) ?? new Set<string>();
-            const beforeSpells = spellsBefore.get(c.id) ?? new Set<string>();
-            const newSkills = c.job.getAvailableAbilities().map((s) => s.name).filter((n) => !beforeSkills.has(n));
-            const newSpells = c.job.getAvailableSpells().filter((n) => !beforeSpells.has(n));
-            // Évolutions de classe disponibles (niveau requis atteint, pas
-            // encore évolué) : le front propose le choix d'évolution.
-            const evolutions: EvolutionView[] = c.availableEvolutions().map((e) => ({
-              name: e.name,
-              specialAbility: e.specialAbility,
-              description: e.description,
-              bonuses: e.bonuses,
-              ...(e.apBonus ? { apBonus: e.apBonus } : {}),
-              skills: e.skills.map((s) => ({ level: s.level, name: s.skill.name, description: s.skill.description })),
-              spells: e.spells.map((s) => ({ level: s.level, name: s.spell })),
-            }));
-            return {
-              characterId: c.id,
-              name: c.name,
-              level: c.characterLevel,
-              ...(newSkills.length > 0 ? { newSkills } : {}),
-              ...(newSpells.length > 0 ? { newSpells } : {}),
-              ...(evolutions.length > 0 ? { evolutions } : {}),
-            };
-          });
-          // La **1re montée** de chaque personnage qui a des évolutions
-          // devient le « niveau d'évolution » : le joueur y choisit une
-          // évolution (obligatoire) au lieu d'un point de stat (l'évolution
-          // donne déjà des bonus de stats).
-          const firstEvolutionSeen = new Set<string>();
-          pendingLevelUps.forEach((lu) => {
-            if (lu.evolutions?.length && !firstEvolutionSeen.has(lu.characterId)) {
-              firstEvolutionSeen.add(lu.characterId);
-              lu.evolutionLevel = true;
-            }
-          });
+          pendingLevelUps = this.persistPendingLevelUps(exploration.party, pending, skillsBefore, spellsBefore);
           // On **conserve** la session : `submitStatChoices` appliquera les
           // stats choisies. (Le front a un délai de sécurité : sans réponse,
           // les stats sont appliquées par défaut.)
@@ -950,42 +1029,54 @@ export class CombatSessionService {
    * @param choices Tableau de `{ characterId, stat }` (un par montée reportée).
    * @returns l'état d'exploration mis à jour + les logs.
    */
-  static async submitStatChoices(sessionKey: string, choices: { characterId: string; stat?: keyof import("../../classes/Types").Statistics; evolution?: string }[]): Promise<{ state: any; logs: string[]; exited?: boolean }> {
-    const session = this.sessions.get(sessionKey);
-    if (!session) throw new Error("Aucun combat en cours.");
-    const { exploration } = session;
-    const pending = session.pendingLevelUps ?? [];
-    const logs: string[] = [];
-    // Un personnage peut avoir monté **plusieurs** fois (plusieurs entrées au
-    // même characterId) : on consomme les entrées une à une pour ne pas
-    // appliquer deux fois la même montée.
-    const consumed = new Set<number>();
-    // Une évolution est choisie **une fois** par personnage (pas par montée).
-    const evolved = new Set<string>();
+  /**
+   * Applique les choix de stat / évolution du joueur. **Robuste à la
+   * reconnexion** : les points non alloués sont persistés sur les personnages
+   * (`pendingStatPoints` / `pendingEvolution`), donc on les consomme depuis les
+   * personnages (pas depuis la session de combat, qui peut être perdue).
+   *
+   * @param choices Une entrée par personnage : `{ characterId, allocations
+   *   (stat → nb de points), evolution? }`. Les allocations sont bornées par
+   *   `pendingStatPoints` (on ne dépasse jamais les points disponibles).
+   */
+  static async submitStatChoices(sessionKey: string, choices: { characterId: string; allocations?: Record<string, number>; evolution?: string }[]): Promise<{ state: any; logs: string[]; exited?: boolean }> {
+    // Récupérer la session d'exploration : session de combat en mémoire, sinon
+    // session d'exploration en mémoire, sinon restauration (reconnexion).
+    let exploration =
+      this.sessions.get(sessionKey)?.exploration ??
+      ExplorationSessionService.getSession(sessionKey);
+    if (!exploration) {
+      await ExplorationSessionService.ensureSession(sessionKey);
+      exploration = ExplorationSessionService.getSession(sessionKey);
+    }
+    if (!exploration) throw new Error("Aucune session d'exploration.");
 
-    choices.forEach((choice) => {
-      const idx = pending.findIndex((p, i) => p.characterId === choice.characterId && !consumed.has(i));
-      if (idx === -1) return;
-      consumed.add(idx);
+    const logs: string[] = [];
+    for (const choice of choices) {
       const character = exploration.party.members.find((m) => m.id === choice.characterId);
-      if (!character) return;
-      // Point de stat (absent sur le **niveau d'évolution** : l'évolution
-      // donne déjà des bonus de stats, le joueur ne choisit pas de stat).
-      if (choice.stat) {
-        LootEngine.applyPendingStat(character, choice.stat);
-        logs.push(`${character.name} gagne +1 ${choice.stat} (niveau ${character.characterLevel}).`);
+      if (!character) continue;
+      // Allouer les points de stat (borné par `pendingStatPoints` : on ne
+      // dépasse jamais les points disponibles, et les points restants restent
+      // persistés → la fenêtre se réaffiche si besoin).
+      for (const [stat, n] of Object.entries(choice.allocations ?? {})) {
+        for (let i = 0; i < (n ?? 0); i++) {
+          if (character.pendingStatPoints > 0) {
+            LootEngine.applyPendingStat(character, stat as keyof import("../../classes/Types").Statistics);
+            character.pendingStatPoints--;
+            logs.push(`${character.name} gagne +1 ${stat}.`);
+          }
+        }
       }
-      // Choix d'évolution de classe (obligatoire sur le niveau d'évolution,
-      // une fois par personnage) : appliqué si le joueur en a sélectionné une.
-      if (choice.evolution && !evolved.has(choice.characterId)) {
-        evolved.add(choice.characterId);
+      // Choix d'évolution de classe (obligatoire si `pendingEvolution`).
+      if (choice.evolution && character.pendingEvolution) {
         try {
           logs.push(...character.evolveTo(choice.evolution));
+          character.pendingEvolution = false;
         } catch (err: any) {
           logs.push(`Évolution refusée : ${err?.message ?? "erreur inconnue"}`);
         }
       }
-    });
+    }
 
     // **Re-détection de la case** (comme dans applyEnd) : le combat s'est
     // terminé après le choix des stats, l'événement de la case doit être
@@ -1000,8 +1091,13 @@ export class CombatSessionService {
     if (tileResult.exited) exited = true;
 
     await ExplorationSessionService.persistForCombat(exploration);
-    this.clearCombatSnapshot(session);
-    this.sessions.delete(sessionKey);
+    // Nettoyer la session de combat si elle existe (elle est conservée tant que
+    // des stats restent à choisir).
+    const combatSession = this.sessions.get(sessionKey);
+    if (combatSession) {
+      this.clearCombatSnapshot(combatSession);
+      this.sessions.delete(sessionKey);
+    }
     if (exited) ExplorationSessionService.deleteSession(sessionKey);
     return { state: finalState, logs, exited };
   }
@@ -1352,6 +1448,7 @@ export class CombatSessionService {
             targetIds: state.lastAction.targetIds,
             kind: state.lastAction.kind,
             name: state.lastAction.name,
+            ...(state.lastAction.element ? { element: state.lastAction.element } : {}),
             seq: state.lastAction.seq,
           }
         : null,
@@ -1433,6 +1530,7 @@ export class CombatSessionService {
     let spells: SpellView[] = [];
     let skills: SkillView[] = [];
     let items: ItemView[] = [];
+    let tools: ItemView[] = [];
     let eonSkills: EonSkillView[] = [];
     let canSummonEon = false;
     let summonableEons: string[] = [];
@@ -1476,17 +1574,30 @@ export class CombatSessionService {
         };
       });
 
-      // Objets : consommables (soin → allié/soi, outil → ennemi). Les objets
-      // sont dans le **sac commun** (les sacs individuels sont vidés par
-      // `migrateMemberBags`) : on liste depuis `party.bag`, pas `unit.bag`.
-      items = session.exploration.party.bag
-        .filter((it) => it.type === "consumable")
-        .map((it) => ({
-          id: it.id,
-          name: it.name,
-          target: "ally" as const,
-          validTargets: this.targetsByType(unit, "ally", alive),
-        }));
+      // Objets : consommables (soin → allié/soi) ET outils ninja (parchemins
+      // → cible selon l'outil, en général ennemi). Les objets sont dans le
+      // **sac commun** (les sacs individuels sont vidés par `migrateMemberBags`)
+      // : on liste depuis `party.bag`, pas `unit.bag`.
+      for (const it of session.exploration.party.bag) {
+        if (it.type !== "consumable") continue;
+        if (it instanceof Tools) {
+          // Outil ninja : cible selon l'outil (enemy / self / ally).
+          const t = it.target;
+          tools.push({
+            id: it.id,
+            name: it.name,
+            target: t,
+            validTargets: this.targetsByType(unit, t, alive),
+          });
+        } else {
+          items.push({
+            id: it.id,
+            name: it.name,
+            target: "ally",
+            validTargets: this.targetsByType(unit, "ally", alive),
+          });
+        }
+      }
 
       // **Invocateur** (Mage bleu évolué) : peut invoquer un Eon à sa place
       // (choix du joueur). L'invocation consomme le tour ; l'Eon agit ensuite
@@ -1527,6 +1638,7 @@ export class CombatSessionService {
       spells,
       skills,
       items,
+      tools,
       canFlee: true,
       eonSkills,
       canSummonEon,

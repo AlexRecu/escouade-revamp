@@ -1,6 +1,7 @@
 import { LootEngine } from "../../classes/Progression/LootEngine";
 import { HubSerializer } from "../Hub/HubSerializer";
 import { Consumable } from "../../classes/Items/Consumable";
+import { Thief } from "../../classes/Jobs/Thief";
 import type { DungeonSession } from "./ExplorationSessionService";
 
 /**
@@ -196,6 +197,9 @@ export class ExplorationSerializer {
           monstronomiconLevel: HubSerializer.monstronomiconLevel(m),
           // Slots d'apprentissage (Mage bleu) : { learned, slots } ou null.
           learnSlots: HubSerializer.learnSlotsData(m),
+          // Outils ninja (Ninja) : nb créés + capacité max (null hors Ninja).
+          nbTools: m.job instanceof Thief ? m.job.nbTools ?? 0 : null,
+          nbToolsCap: m.job instanceof Thief ? m.job.nbToolsCap ?? 0 : null,
           stats: m.stats,
           skills: m.getAvailableAbilities().map((s) => ({
             name: s.name,

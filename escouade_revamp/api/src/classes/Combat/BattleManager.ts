@@ -10,6 +10,7 @@ import { BlueMage } from "../Jobs/BlueMage";
 import { Position } from "../Types";
 import { AIService } from "../../services/Battle/AIService";
 import { findPushPosition } from "../../utils/PositionUtils";
+import { getSpellElement } from "../../utils/DamageUtils";
 
 // Ré-exporté pour l'API publique : BattleManager est l'entrée qui reçoit le roller.
 export type { DiceRoller };
@@ -216,12 +217,18 @@ export class BattleManager {
         // le dernier + l'ennemi qui l'a tué (l'unité qui agit).
         this.trackHeroDeaths(before, unit);
         const primary = targets[0] ?? null;
+        // Élément du sort (pour l'animation du projectile front) : on ne le
+        // lit que pour les sorts (les compétences/objets n'ont pas d'élément).
+        const spellElement = action === "spell" && extra.spell?.name
+            ? getSpellElement(extra.spell.name)
+            : undefined;
         this.state.recordAction(
             unit.id,
             primary ? primary.id : null,
             affected.length > 0 ? affected : primary ? [primary.id] : [],
             action,
-            extra.spell?.name ?? extra.skill?.name ?? extra.item?.name
+            extra.spell?.name ?? extra.skill?.name ?? extra.item?.name,
+            spellElement
         );
 
         this.state.pushLogMany(result);

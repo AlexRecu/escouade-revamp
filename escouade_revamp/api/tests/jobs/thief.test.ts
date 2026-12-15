@@ -3,7 +3,8 @@ import { Monster } from "../../src/classes/UnitTypes/Monster";
 import { Unit } from "../../src/classes/UnitTypes/Unit";
 import { Skill } from "../../src/classes/Types";
 import { Thief } from "../../src/classes/Jobs/Thief";
-import { Dagger } from "../../src/classes/Items/Weapon";
+import { Monk } from "../../src/classes/Jobs/Monk";
+import { Dagger, Knuckles } from "../../src/classes/Items/Weapon";
 import { Weapon } from "../../src/classes/Items/Weapon";
 import { Item } from "../../src/classes/Items/Item";
 import {Potion, PotionPlus, Antidote} from "../../src/classes/Items/Consumable";
@@ -188,5 +189,114 @@ describe("Thief Class Tests", () => {
         expect(enemy2.currentHp).toBe(76);
         expect(enemy3.currentHp).toBe(20);
         expect(thief.currentAp).toBe(7);
+    });
+});
+
+describe("evolveJob recalcule PV/MP max (bug ninja)", () => {
+    const weapon: Weapon = new Dagger("Dague_evo", 'Dague en fer', "", 0, 0, 2, "", null);
+    test("Ninja : un perso plein reste plein au nouveau max", () => {
+        // Thief de base : endurance 1, mana 1 → maxHp 12, maxMp 11 (plein).
+        const t = new Character("n1", "NinjaTest", 'Hero', { row: 0, col: 0 }, 12, 12, [], 11, 11, 10, 10, new Thief(), weapon, null);
+        t.job.jobLevel = 20;
+        t.evolveJob("Ninja");
+        // Ninja : endurance -1 (→0), mana +2 (→3) → maxHp 10, maxMp 13.
+        expect(t.maxHp).toBe(10);
+        expect(t.maxMp).toBe(13);
+        // Plein avant → plein après (courant ajusté du delta).
+        expect(t.currentHp).toBe(10);
+        expect(t.currentMp).toBe(13);
+    });
+});
+
+describe("craftNinjaTool (outils ninja)", () => {
+    const weapon: Weapon = new Dagger("Dague_craft", 'Dague en fer', "", 0, 0, 2, "", null);
+    let ninja: Character;
+    beforeEach(() => {
+        ninja = new Character("n2", "NinjaCraft", 'Hero', { row: 0, col: 0 }, 12, 12, [], 11, 11, 10, 10, new Thief(), weapon, null);
+        ninja.job.jobLevel = 20;
+        ninja.evolveJob("Ninja");
+    });
+
+    test("crée un outil et déduit 1 PM", () => {
+        const before = ninja.currentMp;
+        const bagBefore = ninja.bag.length;
+        const msg = ninja.craftNinjaTool("Doton");
+        expect(msg).toContain("Nouvel outil ninja créé");
+        expect(ninja.currentMp).toBe(before - 1);
+        expect(ninja.bag.length).toBe(bagBefore + 1);
+        expect((ninja.job as Thief).nbTools).toBe(1);
+    });
+
+    test("refuse si PM insuffisant", () => {
+        ninja.currentMp = 0;
+        const msg = ninja.craftNinjaTool("Doton");
+        expect(msg).toContain("Pas assez de PM");
+        expect((ninja.job as Thief).nbTools).toBe(0);
+    });
+
+    test("refuse si capacité atteinte (nbToolsCap = 5)", () => {
+        for (let i = 0; i < 5; i++) {
+            ninja.currentMp = 11;
+            ninja.craftNinjaTool("Doton");
+        }
+        ninja.currentMp = 11;
+        const msg = ninja.craftNinjaTool("Doton");
+        expect(msg).toContain("capacité atteinte");
+        expect((ninja.job as Thief).nbTools).toBe(5);
+    });
+
+    test("refuse si le job n'est pas un Thief (ex. Moine)", () => {
+        const fist = new Knuckles("fist_monk", "Poing", "", 0, 0, 2, "");
+        const monk = new Character("n3", "Moine", 'Hero', { row: 0, col: 0 }, 12, 12, [], 11, 11, 10, 10, new Monk(), fist, null);
+        const msg = monk.craftNinjaTool("Doton");
+        expect(msg).toContain("seul un Ninja");
+    });
+});
+
+describe("consumeBunshin (le clone encaisse l'attaque)", () => {
+    const weapon: Weapon = new Dagger("Dague_bunshin", 'Dague en fer', "", 0, 0, 2, "", null);
+    let ninja: Character;
+    let target: Monster;
+    beforeEach(() => {
+        ninja = new Character("b1", "NinjaBunshin", 'Hero', { row: 0, col: 0 }, 30, 30, [], 10, 10, 10, 10, new Thief(), weapon, null);
+        target = new Monster("Frelon", { row: 1, col: 1 }, 'Enemy', 2);
+        target.currentHp = 100;
+    });
+
+    function giveBunshin(unit: Unit) {
+        unit.status.push({ name: "Bunshin", statusType: "boon", nbTurnEffect: 1 });
+    }
+
+    test("Character.attack : le clone encaisse, pas de dégâts", () => {
+        giveBunshin(target);
+        const log = ninja.attack(target, 4, 1);
+        expect(log.some(l => l.includes("clone"))).toBe(true);
+        expect(target.currentHp).toBe(100);
+        expect(target.status.some(s => s.name === "Bunshin")).toBe(false);
+    });
+
+    test("Character.useSpellFromName : le clone encaisse, pas de dégâts", () => {
+        giveBunshin(target);
+        ninja.currentMp = 10;
+        const log = ninja.useSpellFromName("Ruine", target, 4, 1);
+        expect(log.some(l => l.includes("clone"))).toBe(true);
+        expect(target.currentHp).toBe(100);
+        expect(target.status.some(s => s.name === "Bunshin")).toBe(false);
+    });
+
+    test("Monster.attack : le clone encaisse, pas de dégâts", () => {
+        giveBunshin(ninja);
+        const log = target.attack(ninja, 4, 1);
+        expect(log.some(l => l.includes("clone"))).toBe(true);
+        expect(ninja.currentHp).toBe(30);
+        expect(ninja.status.some(s => s.name === "Bunshin")).toBe(false);
+    });
+
+    test("Monster.useSpellFromName : le clone encaisse, pas de dégâts", () => {
+        giveBunshin(ninja);
+        const log = target.useSpellFromName("Ruine", ninja, 4, 1);
+        expect(log.some(l => l.includes("clone"))).toBe(true);
+        expect(ninja.currentHp).toBe(30);
+        expect(ninja.status.some(s => s.name === "Bunshin")).toBe(false);
     });
 });

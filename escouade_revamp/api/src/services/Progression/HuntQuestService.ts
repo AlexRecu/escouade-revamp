@@ -150,9 +150,9 @@ export class HuntQuestService {
   static recordKills(
     party: Party,
     defeated: Monster[]
-  ): { logs: string[]; levelUps: { character: Character; stat: null }[] } {
+  ): { logs: string[]; levelUps: { character: Character; stat: null; level?: number }[] } {
     const logs: string[] = [];
-    const levelUps: { character: Character; stat: null }[] = [];
+    const levelUps: { character: Character; stat: null; level?: number }[] = [];
     for (const monster of defeated) {
       const fam = this.familyOf(monster.name);
       const rank = this.rankOf(monster.name);

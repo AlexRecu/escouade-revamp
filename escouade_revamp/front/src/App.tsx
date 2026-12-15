@@ -143,6 +143,9 @@ function App() {
       bag: exp?.bag ?? base.bag,
       monstronomicon: exp?.monstronomicon ?? base.monstronomicon,
       learnSlots: exp?.learnSlots ?? base.learnSlots,
+      // Outils ninja (Ninja) : à jour pendant le donjon (création d'outil).
+      nbTools: exp?.nbTools ?? base.nbTools,
+      nbToolsCap: exp?.nbToolsCap ?? base.nbToolsCap,
     };
   }, [selectedMemberId, state, exploration, combat]);
 

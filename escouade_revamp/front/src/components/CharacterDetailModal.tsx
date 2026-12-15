@@ -117,6 +117,23 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
   // Le Mage bleu peut oublier les capacités apprises (hors "Scan"/"Apprendre").
   const isBlueMage = member.job === 'Mage Bleu' || member.job === 'Mage bleu';
 
+  // Le Ninja (Voleur évolué) crée et utilise des outils (parchemins). L'onglet
+  // « Sorts » devient « Outil » (le Ninja n'a pas de sorts).
+  const isNinja = member.job === 'Ninja';
+  // Coût en PM pour infuser un outil ninja (doit rester en sync avec
+  // NINJA_TOOL_MP_COST côté back). Le Ninja planifie ses outils + son Mana.
+  const NINJA_TOOL_MP_COST = 1;
+  // Outils ninja créables (nom + description courte).
+  const NINJA_TOOLS: { name: string; desc: string }[] = [
+    { name: 'Doton', desc: 'Dégâts de Terre · Puissance 25' },
+    { name: 'Katon', desc: 'Dégâts de Feu · Puissance 25' },
+    { name: 'Raiton', desc: 'Dégâts de Foudre · Puissance 25' },
+    { name: 'Hyuton', desc: 'Dégâts de Glace · Puissance 25' },
+    { name: 'Futon', desc: 'Dégâts de Vent · Puissance 25' },
+    { name: 'Bunshin', desc: 'Clone qui encaisse une attaque à votre place' },
+    { name: 'Shuriken Fuma', desc: 'Shuriken géant qui frappe l\'ennemi éloigné · Puissance 30' },
+  ];
+
   // Passif Sceptre « Résonance arcanique » : bonus d'Intelligence apporté par
   // les sceptres équipés (main droite et/ou gauche), scalable selon la
   // puissance du sceptre (floor(weaponStat / 2)). Affiché en vert à côté de
@@ -142,7 +159,14 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
               src={member.avatar ? tokenUrl(member.avatar) : classTokenUrl(member.job)}
               alt={member.job}
               onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src = '/assets/tokens/default.png';
+                // Avatar stocké en casse erronée (ex. "voleur.png" vs
+                // "Voleur.png") → 404 sous Docker. On retombe sur le token
+                // de classe (corrigé), puis default.png en dernier recours.
+                const img = e.currentTarget as HTMLImageElement;
+                const fallback = classTokenUrl(member.job);
+                img.src = img.src === fallback
+                  ? '/assets/tokens/default.png'
+                  : fallback;
               }}
             />
           )}
@@ -174,7 +198,7 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
         <div className="char-detail-tabs" role="tablist">
           <button role="tab" aria-selected={mainTab === 'stats'} className={mainTab === 'stats' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('stats')}>📊 Stats</button>
           <button role="tab" aria-selected={mainTab === 'skills'} className={mainTab === 'skills' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('skills')}><Icon k="skill" size={14} /> Compétences</button>
-          <button role="tab" aria-selected={mainTab === 'spells'} className={mainTab === 'spells' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('spells')}><Icon k="spell" size={14} /> Sorts</button>
+          <button role="tab" aria-selected={mainTab === 'spells'} className={mainTab === 'spells' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('spells')}>{isNinja ? <><Icon k="scroll" size={14} /> Outil</> : <><Icon k="spell" size={14} /> Sorts</>}</button>
           <button role="tab" aria-selected={mainTab === 'equip'} className={mainTab === 'equip' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('equip')}><Icon k="sword" size={14} /> Équipement</button>
           <button role="tab" aria-selected={mainTab === 'bag'} className={mainTab === 'bag' ? 'char-detail-tab active' : 'char-detail-tab'} onClick={() => setMainTab('bag')}><Icon k="bag" size={14} /> Sac</button>
         </div>
@@ -301,9 +325,42 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
           </section>
           )}
 
-          {/* Onglet Sorts */}
+          {/* Onglet Sorts (ou Outil pour le Ninja). */}
           {mainTab === 'spells' && (
           <section className="char-detail-section">
+            {isNinja ? (
+              <>
+                <h4><Icon k="scroll" size={16} /> Outils ninja</h4>
+                <p className="char-detail-empty">
+                  Créez un parchemin ninja (utilisable en combat sur un ennemi).
+                  Chaque outil coûte <b>{NINJA_TOOL_MP_COST} PM</b> à infuser.
+                  Capacité : <b>{member.nbTools ?? 0}/{member.nbToolsCap ?? 0}</b> · PM : <b>{member.mp}/{member.maxMp}</b>.
+                </p>
+                <ul className="char-detail-list">
+                  {NINJA_TOOLS.map((t) => {
+                    const atCap = (member.nbTools ?? 0) >= (member.nbToolsCap ?? 0);
+                    const noMp = (member.mp ?? 0) < NINJA_TOOL_MP_COST;
+                    return (
+                      <li key={t.name} className="char-detail-spell-row char-detail-skill-row">
+                        <span className="char-detail-item-name">
+                          <Icon k="scroll" size={14} /> {t.name}
+                        </span>
+                        <span className="char-detail-item-meta">{t.desc} · {NINJA_TOOL_MP_COST} PM</span>
+                        <button
+                          className="char-detail-bag-btn"
+                          disabled={atCap || inCombat || noMp}
+                          title={atCap ? 'Capacité d\'outils atteinte' : inCombat ? 'Indisponible en combat' : noMp ? `Pas assez de PM (${NINJA_TOOL_MP_COST} requis)` : `Créer ${t.name} (-${NINJA_TOOL_MP_COST} PM)`}
+                          onClick={() => actions.craftTool(member.id, t.name)}
+                        >
+                          Créer
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            ) : (
+            <>
             <h4><Icon k="spell" size={16} /> Sorts</h4>
             {member.spells && member.spells.length > 0 ? (
               <ul className="char-detail-list">
@@ -410,6 +467,8 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
                   })}
                 </div>
               </div>
+            )}
+            </>
             )}
           </section>
           )}

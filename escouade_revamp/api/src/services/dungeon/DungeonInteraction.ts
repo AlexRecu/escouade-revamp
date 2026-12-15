@@ -35,6 +35,20 @@ export class DungeonInteraction {
   }
 
   /**
+   * Crée un outil ninja (parchemin) pour le membre indiqué (donjon). Opère sur
+   * `session.party` puis persiste (l'outil + le compteur `nbTools` du Ninja).
+   */
+  static async craftTool(
+    session: DungeonSession,
+    memberId: string,
+    toolName: "Doton" | "Katon" | "Raiton" | "Hyuton" | "Futon" | "Bunshin" | "Shuriken Fuma"
+  ): Promise<any> {
+    const logs = session.party.craftTool(memberId, toolName);
+    await ExplorationPersistence.persist(session);
+    return { logs, state: ExplorationSerializer.serialize(session) };
+  }
+
+  /**
    * Utilise l'objet **« Bois »** : crée un feu de camp sur la **case courante**
    * (qui doit être **vide** : pas de feu, pas de coffre, pas de sortie/escalier)
    * et s'y repose immédiatement (50% PV max, 50% PM max, comme un feu de camp

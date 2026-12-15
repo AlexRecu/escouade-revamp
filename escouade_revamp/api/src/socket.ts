@@ -101,6 +101,15 @@ export const initializeSocket = (io: Server) => {
           // mémoire d'abord — `ensureCombat` en a besoin pour les héros).
           const combatState = await CombatSessionService.ensureCombat(roomId);
           if (combatState) s.emit('combat:state', { state: combatState });
+          // **Montées de niveau en attente** : si des points de stat / une
+          // évolution restent à choisir (persistés sur les personnages), on
+          // ré-émet l'écran de choix pour qu'il se réaffiche (plus de perte de
+          // point en cas de bug / redémarrage).
+          const explorationSession = ExplorationSessionService.getSession(roomId);
+          if (explorationSession) {
+            const pending = CombatSessionService.buildPendingLevelUpsFromParty(explorationSession.party);
+            if (pending.length > 0) s.emit('exploration:levelUps', { levelUps: pending });
+          }
         }
       } catch (err: any) {
         s.emit('error', { message: err?.message ?? 'Erreur inconnue' });
@@ -154,6 +163,12 @@ export const initializeSocket = (io: Server) => {
       const roomId = currentRoomId();
       if (roomId) return reply(() => PartyRoomService.forgetAbility(roomId, data.memberId, data.abilityName), true);
       return reply(() => HubSessionService.forgetAbility(playerId, data.memberId, data.abilityName));
+    });
+    // Crée un outil ninja (parchemin) **en ville** (Ninja uniquement).
+    socket.on('hub:craftTool', (data: { memberId: string; toolName: string }) => {
+      const roomId = currentRoomId();
+      if (roomId) return reply(() => PartyRoomService.craftTool(roomId, data.memberId, data.toolName as any), true);
+      return reply(() => HubSessionService.craftTool(playerId, data.memberId, data.toolName as any));
     });
     socket.on('hub:questBoard', () => {
       const roomId = currentRoomId();
@@ -486,6 +501,13 @@ export const initializeSocket = (io: Server) => {
         currentRoomId() !== null
       )
     );
+    // Crée un outil ninja (parchemin) **pendant** le donjon (Ninja uniquement).
+    socket.on('exploration:craftTool', (data: { memberId: string; toolName: string }) =>
+      replyExploration(
+        () => ExplorationSessionService.craftTool(explorationKey(), data.memberId, data.toolName as any),
+        currentRoomId() !== null
+      )
+    );
     socket.on('exploration:exit', () =>
       replyExploration(async () => {
         const result = await ExplorationSessionService.exitDungeon(explorationKey());
@@ -557,11 +579,11 @@ export const initializeSocket = (io: Server) => {
     });
     // Choix des stats de montée de niveau (après l'écran de choix du front).
     // Applique les stats choisies et renvoie l'état d'exploration.
-    socket.on('combat:submitStats', (data: { choices: { characterId: string; stat?: string; evolution?: string }[] }) =>
+    socket.on('combat:submitStats', (data: { choices: { characterId: string; allocations?: Record<string, number>; evolution?: string }[] }) =>
       replyExploration(async () => {
         const result = await CombatSessionService.submitStatChoices(
           explorationKey(),
-          (data.choices ?? []).map((c) => ({ characterId: c.characterId, stat: c.stat as any, evolution: c.evolution }))
+          (data.choices ?? []).map((c) => ({ characterId: c.characterId, allocations: c.allocations, evolution: c.evolution }))
         );
         return result;
       }, currentRoomId() !== null)
