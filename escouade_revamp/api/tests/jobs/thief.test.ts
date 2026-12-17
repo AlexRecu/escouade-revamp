@@ -188,7 +188,7 @@ describe("Thief Class Tests", () => {
         expect(enemy.currentHp).toBe(20);
         expect(enemy2.currentHp).toBe(76);
         expect(enemy3.currentHp).toBe(20);
-        expect(thief.currentAp).toBe(7);
+        expect(thief.currentAp).toBe(6); // 10 AP − 4 (Frappe critique, apCost 4)
     });
 });
 

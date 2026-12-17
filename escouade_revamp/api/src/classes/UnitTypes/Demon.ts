@@ -64,6 +64,11 @@ export class Demon extends Unit {
                 // Action "Attaque" : frappe l'ennemi le plus proche
                 const closestUnit = this.getClosestUnit("Enemy", allUnits);
                 if (closestUnit) {
+                    // Le clone Bunshin encaisse l'attaque à la place de la cible.
+                    if (closestUnit.consumeBunshin(resultArray)) {
+                        this.currentTurn++;
+                        return resultArray;
+                    }
                     const damage = this.stats.strength;
                     const actualDamage = closestUnit.applyDamage(damage, resultArray);
                     resultArray.push(`${this.name} frappe ${closestUnit.name}. ${closestUnit.name} perd ${actualDamage}PV !`);
@@ -129,6 +134,10 @@ export class Demon extends Unit {
         // **Immunité magie** : la cible est insensible aux sorts.
         if (target.status.some(s => s.name === 'Immunité magie')) {
             resultArray.push(`${target.name} est immunisé contre la magie !`);
+            return resultArray;
+        }
+        // Le clone Bunshin encaisse l'attaque magique à la place de la cible.
+        if (target.consumeBunshin(resultArray)) {
             return resultArray;
         }
         if (spell.mpCost) {

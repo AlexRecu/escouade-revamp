@@ -106,9 +106,9 @@ describe("LootEngine (Phase 2)", () => {
     test("Montées de niveau en cascade", () => {
       const a = makeChar("a", "Alice");
       const dexBefore = a.stats.dexterity;
-      // 300 XP → niveau 1→2 (100) → 3→? : 100 (niv2) + 200 (niv3) = 300 → niveau 3
+      // 400 XP → niveau 1→2 (100) → 2→3 (213) = 313 → niveau 3 (reste 87 < 340)
       const big = new Monster("Frelon", { row: 0, col: 0 }, "Enemy", 1);
-      (big as any).xp = 300;
+      (big as any).xp = 400;
       (big as any).gold = 0;
       const result = LootEngine.distributeLoot([a], [big], () => "dexterity");
       expect(a.characterLevel).toBe(3);
@@ -121,7 +121,7 @@ describe("LootEngine (Phase 2)", () => {
       const strBefore = a.stats.strength;
       const intBefore = a.stats.intelligence;
       const big = new Monster("Frelon", { row: 0, col: 0 }, "Enemy", 1);
-      (big as any).xp = 300;
+      (big as any).xp = 400; // 2 montées (100 + 213 = 313)
       (big as any).gold = 0;
       let call = 0;
       LootEngine.distributeLoot([a], [big], () => (call++ === 0 ? "strength" : "intelligence"));

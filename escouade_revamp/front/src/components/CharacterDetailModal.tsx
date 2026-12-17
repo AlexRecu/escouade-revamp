@@ -303,7 +303,7 @@ export default function CharacterDetailModal({ member, sharedBag, onClose, actio
                         <span className="char-detail-skill-hint" aria-hidden>{open ? ' ▲' : ' ▶'}</span>
                       </span>
                       <span className="char-detail-item-meta">
-                        {s.apCost} AP{s.mpCost ? ` · ${s.mpCost} PM` : ''} · {targetLabel(s.target)} · {skillRangeLabel(s)}
+                        {s.apCost} AP{s.mpCost ? ` · ${s.mpCost} PM` : ''}{s.hpCost ? ` · ${s.hpCost} PV` : ''} · {targetLabel(s.target)} · {skillRangeLabel(s)}
                       </span>
                       {isBlueMage && s.name !== 'Scan' && s.name !== 'Apprendre' && (
                         <button

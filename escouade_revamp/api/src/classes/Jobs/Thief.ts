@@ -103,7 +103,7 @@ export class Thief extends Job {
                         target: 'enemy',
                         type: 'single',
                         range: 1,
-                        apCost: 3,
+                        apCost: 4,
                         mpCost: 0,
                         hpCost: 0,
                         roll: 0,
@@ -243,7 +243,7 @@ export class Thief extends Job {
                             level: 20, skill:
                             {
                                 name: "Hossha",
-                                formula: `this.attack(target, 4, 1, 1, resultArray); target.moveAwayFrom(this.position, 1, allUnits);`,
+                                formula: `this.attack(target, 4, 1, 1, resultArray, skill.element); target.moveAwayFrom(this.position, 1, allUnits);`,
                                 target: 'enemy',
                                 type: "single",
                                 range: 1,
@@ -279,10 +279,10 @@ export class Thief extends Job {
                             level: 24, skill:
                             {
                                 name: "Shousen",
-                                formula: `this.attack(target,5,1,2, resultArray);`,
+                                formula: `this.attack(target,5,1,2, resultArray, skill.element);`,
                                 target: 'enemy',
                                 type: "single",
-                                range: 0,
+                                range: 1,
                                 apCost: 2,
                                 mpCost: 0,
                                 hpCost: 0,
@@ -332,7 +332,7 @@ export class Thief extends Job {
                                 roll: 0,
                                 status: [],
                                 element: "",
-                                description: "une frappe critique instantanée",
+                                description: "une frappe critique instantanée au détriment des points de vie",
                                 move: 0
                             }
                         }

@@ -300,7 +300,7 @@ export default function StatChoiceModal({ levelUps, members, onSubmit }: Props) 
                               title="Retirer un point"
                               onClick={() => removePoint(lu.characterId, s.key)}
                             >
-                              −
+                              ✕
                             </button>
                           )}
                         </div>

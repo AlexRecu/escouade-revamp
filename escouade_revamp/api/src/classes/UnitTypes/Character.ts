@@ -187,7 +187,7 @@ export class Character extends Unit {
         return 6 - this.status.reduce((acc, status) => acc + (status.name === "Crit+" ? 1 : status.name === "Crit++" ? 2 : 0), 0) - (this.job.name === "Ninja" ? 1 : 0);
     }
 
-    private calculateDamage(weapon: any, bonus: number | 0, roll: number, critRoll: number, target: Unit, resultArray: string[]): number {
+    private calculateDamage(weapon: any, bonus: number | 0, roll: number, critRoll: number, target: Unit, resultArray: string[], element?: string): number {
         let mainStat = weapon.mainStat === 'Force' ? this.stats.strength : this.stats.dexterity;
         let subStat = weapon.mainStat === 'Force' ? this.stats.dexterity : this.stats.strength;
         let damage = (mainStat + roll + bonus) * weapon.weaponStat;
@@ -213,23 +213,27 @@ export class Character extends Unit {
             damage *= 1 + (this.job as Warrior).demonToken / 10;
         }
 
-        return damage * calculateDamageMultiplier(this, weapon.element, target);
+        return damage * calculateDamageMultiplier(this, element ?? weapon.element, target);
     }
 
-    protected handleWeaponAttack(weapon: any, roll: number, critRoll: number, target: Unit, bonus: number | 0, resultArray: string[]): void {
+    protected handleWeaponAttack(weapon: any, roll: number, critRoll: number, target: Unit, bonus: number | 0, resultArray: string[], skillElement?: string): void {
         resultArray.push(`${this.name} attaque ${target.name} avec ${weapon.name} (D6 = ${roll})`);
         if (roll === 1) {
             resultArray.push('ECHEC CRITIQUE !');
             return;
         }
+        // L'élément de la compétence (ex. Hossha « Glace ») prime sur celui de
+        // l'arme : sans ça, l'immunité/résistance/faiblesse de la cible ne
+        // s'appliquerait pas aux compétences élémentaires.
+        const element = skillElement ?? weapon.element;
         let mainStat = weapon.mainStat === 'Force' ? this.stats.strength : this.stats.dexterity;
         if (((mainStat + roll + bonus) - weapon.weaponStat) * this.accuracyModifier >= 0 || this.status.some(status => status.name === 'No roll')) {
-            let damage = this.calculateDamage(weapon, bonus, roll, critRoll, target, resultArray);
+            let damage = this.calculateDamage(weapon, bonus, roll, critRoll, target, resultArray, element);
             const actualDamage = target.applyDamage(damage, resultArray);
             // Feedback d'efficacité élémentaire (résistance / faiblesse / immunité),
             // aligné sur les sorts : le multiplicateur est déjà appliqué dans
             // `calculateDamage`, on n'affiche que le message (vide si neutre).
-            const effMessage = messageDamageMultiplier(calculateDamageMultiplier(this, weapon.element, target));
+            const effMessage = messageDamageMultiplier(calculateDamageMultiplier(this, element, target));
             if (effMessage) resultArray.push(effMessage);
             resultArray.push(`${target.name} perd ${actualDamage}PV`);
             if (!target.isDead()) {
@@ -256,7 +260,7 @@ export class Character extends Unit {
      * @param bonus (facultatif 0 par défaut) dégats additionnels dans le cadre de skills
      * @returns La liste des actions à afficher côté front
      */
-    attack(target: Unit, roll: number, critRoll: number = 0, bonus: number = 0, resultArray: string[] = []): string[] {
+    attack(target: Unit, roll: number, critRoll: number = 0, bonus: number = 0, resultArray: string[] = [], skillElement?: string): string[] {
 
         // Le clone Bunshin encaisse l'attaque à la place de la cible
         if (target.consumeBunshin(resultArray)) {
@@ -270,11 +274,11 @@ export class Character extends Unit {
         const leftWeapon = this.leftHand && this.leftHand.type === 'weapon' && this.leftHand.weaponType !== 'bouclier' ? this.leftHand : null;
 
         if (rightWeapon) {
-            this.handleWeaponAttack(rightWeapon, roll, critRoll, target, bonus, resultArray);
+            this.handleWeaponAttack(rightWeapon, roll, critRoll, target, bonus, resultArray, skillElement);
         }
 
         if (leftWeapon) {
-            this.handleWeaponAttack(leftWeapon, roll, critRoll, target, bonus, resultArray);
+            this.handleWeaponAttack(leftWeapon, roll, critRoll, target, bonus, resultArray, skillElement);
         }
 
         if (!rightWeapon && !leftWeapon) {

@@ -122,10 +122,14 @@ function App() {
     if (!exp && !cu) return base;
     return {
       ...base,
+      // ⚠️ `xpToNext`/`xpNeeded` en **ternaires** (pas `??`) : au niveau max,
+      // `exp.xpToNext`/`xpNeeded` sont `null` — un `??` retomberait sur la
+      // valeur stale de `base` (ville) et la barre d'XP s'afficherait à tort
+      // au niveau 30. `level`/`xp` gardent `??` (ils ne sont jamais `null`).
       level: exp?.level ?? base.level,
       xp: exp?.xp ?? base.xp,
-      xpToNext: exp?.xpToNext ?? base.xpToNext,
-      xpNeeded: exp?.xpNeeded ?? base.xpNeeded,
+      xpToNext: exp ? exp.xpToNext : base.xpToNext,
+      xpNeeded: exp ? exp.xpNeeded : base.xpNeeded,
       hp: cu ? cu.currentHp : exp ? exp.hp : base.hp,
       maxHp: cu ? cu.maxHp : exp ? exp.maxHp : base.maxHp,
       mp: cu ? (cu.currentMp ?? base.mp) : exp ? exp.mp : base.mp,

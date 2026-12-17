@@ -1,4 +1,5 @@
-import { Position } from "../../classes/Types";
+import { Position, Chest } from "../../classes/Types";
+import { Zone } from "../../classes/World/Zone";
 import { WorldService } from "../World/WorldService";
 import { EncounterEngine } from "../../classes/Exploration/EncounterEngine";
 import { CombatSessionService } from "../Battle/CombatSessionService";
@@ -127,6 +128,20 @@ export class ExplorationMove {
     );
     session.activeChest = chest;
 
+    // **Perception** : sur une **impasse** sans coffre visible, l'équipe
+    // fouille la case. Un jet de Perception (moyenne des membres vivants + D6
+    // ≥ 8) peut révéler un **coffre rare caché**. L'impasse est marquée comme
+    // fouillée (pas de re-roll) et le résultat est toujours annoncé aux
+    // joueurs (succès OU échec) pour inciter à explorer les impasses.
+    const tileLogs: string[] = [];
+    if (!chest && zone.deadEnds.some((d) => d.row === to.row && d.col === to.col)) {
+      const perceptionLogs = ExplorationMove.tryPerceptionChest(session, zone, to);
+      if (perceptionLogs.length > 0) {
+        tileLogs.push(...perceptionLogs);
+        await ExplorationPersistence.persistAll(session);
+      }
+    }
+
     // Atteinte de la tuile d'arrivée (escalier ou porte de sortie).
     if (to.row === zone.endTile.row && to.col === zone.endTile.col) {
       const isLastFloor = session.currentFloor === session.dungeon.levels.length - 1;
@@ -159,7 +174,41 @@ export class ExplorationMove {
       return { logs, state: ExplorationSerializer.serialize(session), exited: true };
     }
 
-    return { state: ExplorationSerializer.serialize(session) };
+    return tileLogs.length > 0
+      ? { logs: tileLogs, state: ExplorationSerializer.serialize(session) }
+      : { state: ExplorationSerializer.serialize(session) };
+  }
+
+  /**
+   * **Fouille d'une impasse** : l'équipe fouille la case. Si la moyenne de la
+   * Perception des membres vivants + un D6 atteint le seuil (8), un **coffre
+   * rare** apparaît. L'impasse est marquée comme **fouillée** (pas de re-roll
+   * au passage suivant) et le résultat est **toujours annoncé** (succès OU
+   * échec) pour que les joueurs sachent qu'ils ont cherché ici.
+   *
+   * @returns les logs (vide si l'impasse a déjà été fouillée ou si un coffre
+   *          est déjà présent sur la case).
+   */
+  private static tryPerceptionChest(session: DungeonSession, zone: Zone, pos: Position): string[] {
+    // Un coffre (normal ou Perception) est déjà sur la case → rien à fouiller.
+    if (zone.chests.some((c) => c.position.row === pos.row && c.position.col === pos.col)) return [];
+    // Impasse déjà fouillée → pas de re-roll.
+    const floor = session.currentFloor;
+    if (session.searchedDeadEnds.some((d) => d.row === pos.row && d.col === pos.col && d.floor === floor)) return [];
+    const living = session.party.members.filter((m) => !m.isDead());
+    if (living.length === 0) return [];
+    // Marque l'impasse comme fouillée (avant le roll : même un échec compte).
+    session.searchedDeadEnds.push({ row: pos.row, col: pos.col, floor });
+    const avgPerception = Math.round(living.reduce((s, m) => s + m.stats.perception, 0) / living.length);
+    const roll = Math.floor(Math.random() * 6) + 1;
+    const best = living.reduce((a, b) => (b.stats.perception > a.stats.perception ? b : a));
+    if (roll + avgPerception < 8) {
+      return [`L'équipe fouille l'impasse… rien à signaler. (Perception ${best.name} : D6 = ${roll})`];
+    }
+    const chest: Chest = { position: { row: pos.row, col: pos.col }, type: "rare", opened: false, perception: true };
+    zone.chests.push(chest);
+    session.activeChest = chest;
+    return [`La Perception de ${best.name} (D6 = ${roll}) perçoit un coffre caché !`];
   }
 
   /**

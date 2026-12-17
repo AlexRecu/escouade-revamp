@@ -39,6 +39,17 @@ export class ExplorationPersistence {
       session.defeatedDemonsThisZone = snapshot.defeatedDemonsThisZone ?? [];
       // Pas restants de l'effet Repousse.
       session.repousseTurnsLeft = snapshot.repousseTurnsLeft ?? 0;
+      // Impasses déjà fouillées (pas de re-roll au passage suivant).
+      session.searchedDeadEnds = snapshot.searchedDeadEnds ?? [];
+      // Recrée les coffres révélés par Perception (créés à la volée, hors grille
+      // régénérée) AVANT de réappliquer l'état des coffres ouverts.
+      for (const pc of snapshot.perceptionChests ?? []) {
+        const zone = session.dungeon.levels[pc.floor];
+        if (!zone) continue;
+        if (!zone.chests.some((c) => c.position.row === pc.row && c.position.col === pc.col)) {
+          zone.chests.push({ position: { row: pc.row, col: pc.col }, type: "rare", opened: false, perception: true });
+        }
+      }
       // Réapplique l'état des coffres ouverts et feux de camp utilisés.
       for (const oc of snapshot.openedChests ?? []) {
         const zone = session.dungeon.levels[oc.floor];

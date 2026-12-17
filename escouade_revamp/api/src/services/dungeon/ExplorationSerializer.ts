@@ -23,6 +23,9 @@ export class ExplorationSerializer {
   static serializeSnapshot(session: DungeonSession): any {
     const openedChests: { row: number; col: number; floor: number }[] = [];
     const usedCampfires: { row: number; col: number; floor: number }[] = [];
+    // Coffres révélés par un jet de Perception (créés à la volée, hors grille
+    // régénérée) — persistés pour survivre à une reconnexion.
+    const perceptionChests: { row: number; col: number; floor: number }[] = [];
     // Portes de sang **ouvertes** (Phase D) : la grille est régénérée depuis le
     // seed (la porte est re-ancrée bloquée), donc on persiste les cases
     // débloquées par le rituel pour les restaurer à la reconnexion.
@@ -30,6 +33,7 @@ export class ExplorationSerializer {
     session.dungeon.levels.forEach((zone, floor) => {
       for (const c of zone.chests) {
         if (c.opened) openedChests.push({ row: c.position.row, col: c.position.col, floor });
+        if (c.perception) perceptionChests.push({ row: c.position.row, col: c.position.col, floor });
       }
       for (const c of zone.checkpoints) {
         if (c.isUsed && c.position) usedCampfires.push({ row: c.position.row, col: c.position.col, floor });
@@ -60,6 +64,10 @@ export class ExplorationSerializer {
       repousseTurnsLeft: session.repousseTurnsLeft ?? 0,
       // Portes de sang ouvertes (Phase D).
       openedBloodDoors,
+      // Coffres révélés par Perception (à recréer à la restauration).
+      perceptionChests,
+      // Impasses déjà fouillées (pas de re-roll au passage suivant).
+      searchedDeadEnds: session.searchedDeadEnds ?? [],
     };
   }
 
@@ -142,6 +150,10 @@ export class ExplorationSerializer {
         const [row, col] = key.split(",").map(Number);
         return { row, col };
       }),
+      // Impasses déjà fouillées (jet de Perception déjà effectué).
+      searchedDeadEnds: (session.searchedDeadEnds ?? [])
+        .filter((d) => d.floor === session.currentFloor)
+        .map((d) => ({ row: d.row, col: d.col })),
       activeCampfire: session.activeCampfire
         ? {
             location: session.activeCampfire.locationName,

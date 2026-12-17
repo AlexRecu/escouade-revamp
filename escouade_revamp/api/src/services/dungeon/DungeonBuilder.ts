@@ -141,6 +141,7 @@ export class DungeonBuilder {
       woodCampfires: [],
       defeatedDemonsThisZone: [],
       repousseTurnsLeft: 0,
+      searchedDeadEnds: [],
     };
   }
 

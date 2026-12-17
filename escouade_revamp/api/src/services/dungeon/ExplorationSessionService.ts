@@ -291,4 +291,10 @@ export interface DungeonSession {
    * Activé par l'objet « Repousse » (3 pas). Décrémenté à chaque déplacement.
    */
   repousseTurnsLeft: number;
+  /**
+   * Impasses **déjà fouillées** (jet de Perception déjà effectué). Une impasse
+   * fouillée ne re-déclenche plus de jet : les joueurs savent qu'ils ont
+   * cherché ici. Persisté dans le snapshot (position + étage).
+   */
+  searchedDeadEnds: { row: number; col: number; floor: number }[];
 }

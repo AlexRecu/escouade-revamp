@@ -124,7 +124,7 @@ export class Warrior extends Job {
                     level: 18, skill:
                     {
                         name: "Frappe mystique",
-                        formula: `this.attack(target, 5, 1, this.stats.mana + 2, resultArray);`,
+                        formula: `this.attack(target, 5, 1, this.stats.mana + 2, resultArray, skill.element);`,
                         target: 'enemy',
                         type: "single",
                         range: 0,

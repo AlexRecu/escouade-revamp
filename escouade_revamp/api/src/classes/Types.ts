@@ -97,6 +97,8 @@ export type Chest = {
     type: ChestType;
     /** true si le coffre a déjà été ouvert (session courante). */
     opened: boolean;
+    /** true si le coffre a été révélé par un jet de Perception (impasse). */
+    perception?: boolean;
 };
 
 /** Mode de difficulté de la partie (easy = wipe à la ville, hard = game over). */

@@ -253,7 +253,7 @@ export class Monk extends Job {
                             level: 28, skill:
                             {
                                 name: "Frappe Xiang-Si",
-                                formula: `this.attack(4, 1, Math.round(Math.random * 6)+1) + this.rightHand.weaponStat)`,
+                                formula: `this.attack(target, 4, 1, this.rightHand?.weaponStat ?? 0, resultArray, skill.element);`,
                                 target: 'enemy',
                                 type: "multi",
                                 range: 1,
