@@ -1,5 +1,5 @@
-# API Escouade (dev) — Node 22 (Debian/glibc : prébuilds bcrypt dispo, pas de compile).
-FROM node:22
+# API Escouade (dev) — Node 24 (Debian/glibc : prébuilds bcrypt dispo, pas de compile).
+FROM node:24
 WORKDIR /app
 
 # Dépendances d'abord (exploite le cache Docker : ne se réinstalle que si package*.json change).

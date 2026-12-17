@@ -1,5 +1,5 @@
 # Front Escouade (dev) — Vite en mode HMR.
-FROM node:22
+FROM node:24
 WORKDIR /app
 
 # Dépendances d'abord (cache Docker).
