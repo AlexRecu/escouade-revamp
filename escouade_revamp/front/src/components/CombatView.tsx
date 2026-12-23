@@ -200,7 +200,10 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     if (!la || la.seq === prevActionSeqRef.current) return;
     prevActionSeqRef.current = la.seq;
     setActionFx({ kind: la.kind, name: la.name, actorId: la.actorId, targetIds: la.targetIds, element: la.element });
-    const t = setTimeout(() => setActionFx(null), 900);
+    // Les sorts de zone (Séisme, Colère de Gaïa) ont une animation plus longue
+    // (fissures en 3 phases / vague de piliers) que les actions classiques.
+    const isZone = la.name === 'Séisme' || la.name === 'Colère de Gaïa';
+    const t = setTimeout(() => setActionFx(null), isZone ? 1900 : 900);
     return () => clearTimeout(t);
   }, [combat.lastAction]);
 
@@ -332,12 +335,27 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     return s;
   }, [actionFx, units]);
 
+  // Animation de zone plein plateau (Séisme / Colère de Gaïa) : type d'effet +
+  // position du lanceur (pour la vague de piliers de Gaïa, qui part de lui).
+  const zoneFx = useMemo(() => {
+    if (!actionFx) return null;
+    if (actionFx.name === 'Séisme') return { type: 'quake' as const, caster: null as null | { row: number; col: number } };
+    if (actionFx.name === 'Colère de Gaïa') {
+      const actor = units.find((u) => u.id === actionFx.actorId);
+      return { type: 'gaia' as const, caster: actor ? { row: actor.position.row, col: actor.position.col } : null };
+    }
+    return null;
+  }, [actionFx, units]);
+
   // Trajectoire du projectile (attaques à distance / sorts) : de la position de
   // l'acteur à celle de la cible, en % de la couche d'unités (case = 12.5%).
   // Affiché uniquement pour les actions de type "spell" (sorts de héros et
   // attaques magiques des monstres).
   const projectile = useMemo(() => {
     if (!actionFx || actionFx.kind !== 'spell') return null;
+    // Les sorts de zone plein plateau (Séisme, Colère de Gaïa) ont leur propre
+    // animation (fissures / piliers) : pas de projectile en plus.
+    if (actionFx.name === 'Séisme' || actionFx.name === 'Colère de Gaïa') return null;
     const actor = units.find((u) => u.id === actionFx.actorId);
     const target = units.find((u) => actionFx.targetIds.includes(u.id));
     if (!actor || !target) return null;
@@ -808,7 +826,7 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
             </div>
           )}
           <div
-            className="combat-board"
+            className={`combat-board ${zoneFx ? `fx-${zoneFx.type}` : ''}`}
             style={{
               gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
               gridTemplateRows: `repeat(${gridSize}, 1fr)`,
@@ -837,6 +855,8 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
               if (isPlacingHero) cls += ' tile-placing';
               // Case impactée par la dernière action (attaque de zone, soin…).
               if (actionFx && actionZonePositions.has(key)) cls += ' tile-action-zone';
+              // Animation de zone : masque le débordement du pilier de Gaïa.
+              if (zoneFx) cls += ' fx-zone-tile';
 
               // Texture du sol du biome (toutes les cases = floor).
               const tileUrl = biomeKey
@@ -857,7 +877,27 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
                     : undefined}
                   onClick={() => handleTileClick(row, col)}
                   title={unit ? `${unit.name} (${unit.currentHp}/${unit.maxHp})` : undefined}
-                />
+                >
+                  {/* Séisme : fissures lézardées en 3 phases sur chaque case. */}
+                  {zoneFx?.type === 'quake' && (
+                    <>
+                      <span className="fx-quake-crack fx-quake-phase1" />
+                      <span className="fx-quake-crack fx-quake-phase2" />
+                      <span className="fx-quake-crack fx-quake-phase3" />
+                    </>
+                  )}
+                  {/* Colère de Gaïa : pilier de terre par case, en vague
+                      circulaire (délai = distance de Chebyshev au lanceur). */}
+                  {zoneFx?.type === 'gaia' && zoneFx.caster && (
+                    <span
+                      className="fx-gaia-pillar"
+                      style={{
+                        animationDelay:
+                          `${Math.max(Math.abs(row - zoneFx.caster.row), Math.abs(col - zoneFx.caster.col)) * 200}ms`,
+                      }}
+                    />
+                  )}
+                </div>
               );
             })}
 

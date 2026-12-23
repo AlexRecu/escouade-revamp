@@ -7,6 +7,7 @@ import City from './components/City';
 import DungeonView from './components/DungeonView';
 import TilePrototype from './components/TilePrototype';
 import IconPrototype from './components/IconPrototype';
+import FxPrototype from './components/FxPrototype';
 import CombatView from './components/CombatView';
 import AuthScreen from './components/AuthScreen';
 import PartySidebar from './components/PartySidebar';
@@ -314,6 +315,12 @@ function App() {
   // http://localhost:5173/?icons=1.
   if (new URLSearchParams(window.location.search).has('icons')) {
     return <IconPrototype onBack={() => window.history.back()} />;
+  }
+
+  // Prototype des animations de sorts de zone (Séisme, Colère de Gaïa)
+  // accessible sans connexion : ouvrir http://localhost:5173/?fx=1.
+  if (new URLSearchParams(window.location.search).has('fx')) {
+    return <FxPrototype onBack={() => window.history.back()} />;
   }
 
   // Pas connecté → écran d'authentification.
