@@ -9,7 +9,7 @@ import { BlackMage, DEMON_SUMMON_COST } from "../Jobs/BlackMage";
 import { BlueMage } from "../Jobs/BlueMage";
 import { Position } from "../Types";
 import { AIService } from "../../services/Battle/AIService";
-import { findPushPosition } from "../../utils/PositionUtils";
+import { findPushPosition, isAdjacentToGoal } from "../../utils/PositionUtils";
 import { getSpellElement } from "../../utils/DamageUtils";
 
 // Ré-exporté pour l'API publique : BattleManager est l'entrée qui reçoit le roller.
@@ -425,9 +425,48 @@ export class BattleManager {
             }
             this.ai.executeHeroAction(unit);
         } else if (unit instanceof Demon) {
-            // Le démon ne se déplace pas : il exécute sa séquence d'actions prédéfinie.
+            // Le démon se rapproche de sa cible (comme un monstre physique) puis
+            // exécute sa séquence d'actions prédéfinie. Le camp adverse dépend
+            // du type du démon : un démon de zone (Enemy) vise les héros, un
+            // démon invoqué (Hero) vise les ennemis.
+            if (canMove) {
+                const enemyType = unit.type === "Hero" ? "Enemy" : "Hero";
+                const target = unit.getClosestUnit(enemyType, this.state.units);
+                if (target && !isAdjacentToGoal(unit.position, target.position)) {
+                    unit.moveTowards(target.position, unit.getMovementRange(), this.state.units);
+                }
+            }
+            // Métadonnées de l'action pour l'animation front : on capture le nom
+            // de l'action AVANT `act()` (qui incrémente `currentTurn`), on diff
+            // les PV avant/après pour lister les unités réellement touchées, et
+            // on enregistre `lastAction` (sort → projectile élémentaire, attaque
+            // → flash). Sans ça, les démons n'avaient aucune animation.
+            const actionName = unit.actions[unit.currentTurn];
+            // Toutes les actions du démon sauf "Attaque" sont des sorts (cf.
+            // demons_data.json). `getSpellElement` retourne "" si le sort n'a
+            // pas d'élément (le front retombe sur une icône de magie générique).
+            const isSpell = actionName !== "Attaque";
+            const spellElement = isSpell ? getSpellElement(actionName) : undefined;
+            const beforeHp = new Map<string, number>();
+            for (const u of this.state.units) beforeHp.set(u.id, u.currentHp);
             const log = unit.act(this.state.units);
             this.state.pushLogMany(log);
+            const affected = this.state.units
+                .filter((u) => {
+                    const b = beforeHp.get(u.id);
+                    return b !== undefined && u.currentHp !== b;
+                })
+                .map((u) => u.id);
+            const enemyType = unit.type === "Hero" ? "Enemy" : "Hero";
+            const primary = unit.getClosestUnit(enemyType, this.state.units);
+            this.state.recordAction(
+                unit.id,
+                primary ? primary.id : null,
+                affected.length ? affected : primary ? [primary.id] : [],
+                isSpell ? "spell" : "attack",
+                actionName,
+                spellElement
+            );
         } else if (unit instanceof Eon) {
             // L'Eon est coopératif : en mode auto, l'IA choisit une de ses
             // compétences (au moins 1 TP/tour). En mode joueur, c'est le

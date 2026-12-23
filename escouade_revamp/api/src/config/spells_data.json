@@ -67,7 +67,7 @@
         "hpCost": 0,
         "power": 3,
         "hp": null,
-        "description": "Ivoque un petit tourbillon sur l'ennemi"
+        "description": "Invoque un petit tourbillon sur l'ennemi"
     },
     {
         "target": "enemy",
@@ -207,7 +207,7 @@
         "hpCost": 0,
         "power": 11,
         "hp": null,
-        "description": "Invoque un éclair qui frappe la cible"
+        "description": "Invoque une pluie d'éclairs qui frappent la cible"
     },
     {
         "target": "enemy",

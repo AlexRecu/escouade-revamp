@@ -37,41 +37,49 @@ export class Demon extends Unit {
     act(allUnits: Unit[]): string[] {
         let resultArray: string[] = [];
         if (this.currentTurn < this.stats.endurance) {
-            resultArray.push(`${this.name} exécute : ${this.actions[this.currentTurn]}`);
-            
-            const spell = spellData.find(spell => spell.name === this.actions[this.currentTurn]) as Spell;
-            if(spell){
-                // Les sorts des démons sont **mono-cible** (comme dans le livret) :
-                // - Sorts offensifs/statuts → le héros le plus proche.
-                // - Sorts de soin → l'allié le plus blessé (ou soi-même).
-                let target: Unit | null;
+            const actionName = this.actions[this.currentTurn];
+            resultArray.push(`${this.name} exécute : ${actionName}`);
+
+            const spell = spellData.find(spell => spell.name === actionName) as Spell;
+            // Offensif / statut : cible l'unité du **camp adverse** la plus
+            // proche. Le camp adverse dépend du type du démon : un démon
+            // de zone (type "Enemy") cible les héros ; un démon invoqué
+            // (type "Hero", au service du héros) cible les ennemis.
+            const enemyType = this.type === "Hero" ? "Enemy" : "Hero";
+            // La **dernière** action de la séquence est une **attaque de zone** :
+            // elle touche tout le camp adverse. C'est l'incitation à épuiser
+            // l'endurance du démon pour l'empêcher de jouer son dernier tour.
+            const isLastAction = this.currentTurn === this.actions.length - 1;
+            if (spell) {
                 if (spell.hp) {
                     // Soin : cible l'allié le plus blessé (PV les plus bas).
                     const allies = allUnits.filter(u => u.type === this.type && !u.isDead());
-                    target = allies.sort((a, b) => a.currentHp / a.maxHp - b.currentHp / b.maxHp)[0] ?? this;
-                } else {
-                    // Offensif / statut : cible l'unité du **camp adverse** la plus
-                    // proche. Le camp adverse dépend du type du démon : un démon
-                    // de zone (type "Enemy") cible les héros ; un démon invoqué
-                    // (type "Hero", au service du héros) cible les ennemis.
-                    const enemyType = this.type === "Hero" ? "Enemy" : "Hero";
-                    target = this.getClosestUnit(enemyType, allUnits);
-                }
-                if (target) {
+                    const target = allies.sort((a, b) => a.currentHp / a.maxHp - b.currentHp / b.maxHp)[0] ?? this;
                     resultArray.push(...this.useSpell(spell, target, 6));
-                }
-            }else{
-                // Action "Attaque" : frappe l'ennemi le plus proche
-                const closestUnit = this.getClosestUnit("Enemy", allUnits);
-                if (closestUnit) {
-                    // Le clone Bunshin encaisse l'attaque à la place de la cible.
-                    if (closestUnit.consumeBunshin(resultArray)) {
-                        this.currentTurn++;
-                        return resultArray;
+                } else {
+                    // Offensif : mono-cible (le plus proche) SAUF la dernière
+                    // action, qui est une attaque de zone (tout le camp adverse).
+                    const closest = this.getClosestUnit(enemyType, allUnits);
+                    const targets = isLastAction
+                        ? allUnits.filter(u => u.type === enemyType && !u.isDead())
+                        : (closest ? [closest] : []);
+                    for (const target of targets) {
+                        resultArray.push(...this.useSpell(spell, target, 6));
                     }
+                }
+            } else {
+                // Action "Attaque" : frappe l'ennemi le plus proche (ou tout le
+                // camp adverse si c'est la dernière action).
+                const closest = this.getClosestUnit(enemyType, allUnits);
+                const targets = isLastAction
+                    ? allUnits.filter(u => u.type === enemyType && !u.isDead())
+                    : (closest ? [closest] : []);
+                for (const target of targets) {
+                    // Le clone Bunshin encaisse l'attaque à la place de la cible.
+                    if (target.consumeBunshin(resultArray)) continue;
                     const damage = this.stats.strength;
-                    const actualDamage = closestUnit.applyDamage(damage, resultArray);
-                    resultArray.push(`${this.name} frappe ${closestUnit.name}. ${closestUnit.name} perd ${actualDamage}PV !`);
+                    const actualDamage = target.applyDamage(damage, resultArray);
+                    resultArray.push(`${this.name} frappe ${target.name}. ${target.name} perd ${actualDamage}PV !`);
                 }
             }
             this.currentTurn++;

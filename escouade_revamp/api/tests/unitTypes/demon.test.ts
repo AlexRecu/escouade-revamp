@@ -81,4 +81,49 @@ describe("Demon Class", () => {
         
         expect(target.currentHp).toBe(0);
     });
+
+    describe("démon de zone (type Enemy) — ciblage du camp adverse", () => {
+        // Hashmal : démon de zone (type "Enemy"), strength 5, endurance 5,
+        // actions [Rocher, Attaque, Séisme, Colère de Gaïa].
+        let zoneDemon: Demon;
+        let hero1: Character;
+        let hero2: Character;
+        let foe: Character;
+
+        beforeEach(() => {
+            zoneDemon = new Demon("Hashmal, le Grand Ordonnateur", "Enemy", { row: 0, col: 0 });
+            // Deux héros (camp adverse du démon de zone) avec beaucoup de PV.
+            hero1 = new Character("H1", "Paladin", "Hero", { row: 1, col: 1 }, new Warrior(), [], null, null, []);
+            hero1.currentHp = 1000; hero1.maxHp = 1000;
+            hero2 = new Character("H2", "Paladin", "Hero", { row: 1, col: 2 }, new Warrior(), [], null, null, []);
+            hero2.currentHp = 1000; hero2.maxHp = 1000;
+            // Un allié du démon (autre Enemy) : ne doit PAS être ciblé.
+            foe = new Character("F1", "Dark Knight", "Enemy", { row: 0, col: 1 }, new Warrior(), [], null, null, []);
+            foe.currentHp = 1000; foe.maxHp = 1000;
+        });
+
+        test("cible les héros (Hero) et non un autre ennemi (Enemy)", () => {
+            const before = [hero1.currentHp, hero2.currentHp, foe.currentHp];
+            const result = zoneDemon.act([hero1, hero2, foe]);
+            // Rocher (1er sort, mono-cible) frappe un héros.
+            expect(result[0]).toContain("exécute : Rocher");
+            // L'ennemi allié (foe) n'a PAS pris de dégâts.
+            expect(foe.currentHp).toBe(before[2]);
+            // Au moins un héros a pris des dégâts.
+            expect(hero1.currentHp + hero2.currentHp).toBeLessThan(before[0] + before[1]);
+        });
+
+        test("la dernière action est une attaque de zone (tout le camp adverse)", () => {
+            // Force le démon sur sa dernière action (Colère de Gaïa, index 3).
+            zoneDemon.currentTurn = zoneDemon.actions.length - 1;
+            const before = [hero1.currentHp, hero2.currentHp, foe.currentHp];
+            const result = zoneDemon.act([hero1, hero2, foe]);
+            expect(result[0]).toContain("Colère de Gaïa");
+            // Les DEUX héros prennent des dégâts (AoE).
+            expect(hero1.currentHp).toBeLessThan(before[0]);
+            expect(hero2.currentHp).toBeLessThan(before[1]);
+            // L'ennemi allié (foe) n'est PAS touché.
+            expect(foe.currentHp).toBe(before[2]);
+        });
+    });
 });
