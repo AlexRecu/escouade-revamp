@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FX_ELEMENTS, type FxKind, type FxSpell } from './fxData';
+import { renderIcon } from '../game/iconArt';
 
 /**
- * Prototype des **animations de sorts de zone** par élément.
+ * Prototype des **animations de sorts** par élément.
  *
  * Écran purement visuel, accessible sans connexion : ouvrir
  * http://localhost:5173/?fx=1. Sert à valider le look des animations avant de
  * les brancher dans le vrai combat (`CombatView`).
  *
- * Un **menu déroulant** permet de choisir l'élément (Terre, Feu, Glace, Air,
- * Foudre, Sacré, Ténèbre) ; les boutons affichent les **sorts spéciaux** des
- * démons / eons de cet élément, chacun déclenchant son animation de zone.
+ * Un **menu déroulant** permet de choisir l'élément ; les boutons affichent
+ * les **sorts spéciaux** des démons / eons de cet élément. Chaque sort a son
+ * **animation** (icône élémentaire, projectile rocher, spirale, bouclier,
+ * soin, éclairs…) et son **motif de ciblage** (mono-cible, ligne, zone, tout
+ * le plateau…).
  *
  * Les animations concernent **tous** les lanceurs (mage, démon, monstre) :
  * ici on simule un lanceur (démon) au centre + quelques cibles.
@@ -27,6 +30,14 @@ const TARGETS = [
   { row: 5, col: 5 },
   { row: 6, col: 3 },
 ];
+/** Cible principale (mono-cible / vecteur). */
+const TARGET = TARGETS[0];
+
+// Position (en % de la board) du centre d'une case.
+const center = (row: number, col: number) => ({
+  x: (col + 0.5) * (100 / GRID),
+  y: (row + 0.5) * (100 / GRID),
+});
 
 export default function FxPrototype({ onBack }: { onBack: () => void }) {
   const [elementKey, setElementKey] = useState(FX_ELEMENTS[0].key);
@@ -152,6 +163,189 @@ export default function FxPrototype({ onBack }: { onBack: () => void }) {
     }
   };
 
+  // Rendu de l'**overlay** (animations positionnées en % de la board :
+  // projectiles, spirale, bouclier, soin, éclairs).
+  const renderOverlayFx = () => {
+    if (!activeSpell) return null;
+    const icon = activeSpell.icon ?? (activeSpell.fx === 'fire-spiral' ? 'fire' : '');
+    const iconUrl = icon ? renderIcon(icon) : '';
+    const bg = iconUrl ? { backgroundImage: `url(${iconUrl})` } : undefined;
+    const size = activeSpell.size ?? 1;
+    const casterC = center(CASTER.row, CASTER.col);
+    const targetC = center(TARGET.row, TARGET.col);
+
+    switch (activeSpell.fx) {
+      case 'elemental':
+        return (
+          <>
+            <div className="fx-elemental">
+              <div
+                className="fx-elemental-core"
+                style={{
+                  ...bg,
+                  ['--from-x' as string]: `${casterC.x}%`,
+                  ['--from-y' as string]: `${casterC.y}%`,
+                  ['--to-x' as string]: `${targetC.x}%`,
+                  ['--to-y' as string]: `${targetC.y}%`,
+                  ['--fx-icon-size' as string]: String(size),
+                }}
+              />
+            </div>
+            {/* Un bouclier se lève aussi sur le lanceur (ex. Onde incendiaire). */}
+            {activeSpell.shield && (
+              <div className="fx-shield-rise">
+                <div
+                  className="fx-shield-rise-core"
+                  style={{
+                    backgroundImage: `url(${renderIcon('shield')})`,
+                    ['--caster-x' as string]: `${casterC.x}%`,
+                    ['--caster-y' as string]: `${casterC.y}%`,
+                  }}
+                />
+              </div>
+            )}
+          </>
+        );
+      case 'rock':
+        return (
+          <div className="fx-rock">
+            <div
+              className="fx-rock-core"
+              style={{
+                ...bg,
+                ['--from-x' as string]: `${casterC.x}%`,
+                ['--from-y' as string]: `${casterC.y}%`,
+                ['--to-x' as string]: `${targetC.x}%`,
+                ['--to-y' as string]: `${targetC.y}%`,
+              }}
+            />
+            <div
+              className="fx-rock-impact"
+              style={{
+                ['--to-x' as string]: `${targetC.x}%`,
+                ['--to-y' as string]: `${targetC.y}%`,
+              }}
+            />
+          </div>
+        );
+      case 'fire-spiral':
+        return (
+          <div className="fx-fire-spiral">
+            <div
+              className="fx-fire-spiral-core"
+              style={{
+                ['--caster-x' as string]: `${casterC.x}%`,
+                ['--caster-y' as string]: `${casterC.y}%`,
+              }}
+            >
+              <span className="fx-fire-spiral-arm a0" style={bg} />
+              <span className="fx-fire-spiral-arm a1" style={bg} />
+              <span className="fx-fire-spiral-arm a2" style={bg} />
+            </div>
+          </div>
+        );
+      case 'shield-rise':
+        return (
+          <div className="fx-shield-rise">
+            <div
+              className="fx-shield-rise-core"
+              style={{
+                ...bg,
+                ['--caster-x' as string]: `${casterC.x}%`,
+                ['--caster-y' as string]: `${casterC.y}%`,
+              }}
+            />
+          </div>
+        );
+      case 'heal-rise':
+        // Une croix de soin (heal) qui monte depuis chaque case affectée.
+        return (
+          <div className="fx-heal-rise">
+            {[...affected].map((key, i) => {
+              const [r, c] = key.split(',').map(Number);
+              const p = center(r, c);
+              return (
+                <span
+                  key={key}
+                  className="fx-heal-plus"
+                  style={{
+                    ...bg,
+                    left: `${p.x}%`,
+                    top: `${p.y}%`,
+                    animationDelay: `${i * 90}ms`,
+                  }}
+                />
+              );
+            })}
+          </div>
+        );
+      case 'lightning-line': {
+        // Éclairs tombant en séquence sur le vecteur lanceur→cible (la 1re
+        // case après le lanceur d'abord, jusqu'à la cible).
+        const dr = Math.sign(TARGET.row - CASTER.row);
+        const dc = Math.sign(TARGET.col - CASTER.col);
+        const steps = Math.max(
+          Math.abs(TARGET.row - CASTER.row),
+          Math.abs(TARGET.col - CASTER.col)
+        );
+        const bolts = [];
+        for (let i = 1; i <= steps; i++) {
+          const p = center(CASTER.row + dr * i, CASTER.col + dc * i);
+          bolts.push(
+            <span
+              key={i}
+              className="fx-lightning-line-bolt"
+              style={{
+                ...bg,
+                left: `${p.x}%`,
+                top: `${p.y}%`,
+                animationDelay: `${i * 180}ms`,
+              }}
+            />
+          );
+        }
+        return <div className="fx-lightning-line">{bolts}</div>;
+      }
+      case 'lightning-triple':
+        // 2 petits éclairs depuis les angles supérieurs, puis 1 gros en ligne
+        // droite (comme Justice de Ramuh).
+        return (
+          <div className="fx-lightning-triple">
+            <span
+              className="fx-lightning-triple-bolt small"
+              style={{ ...bg, left: `${targetC.x - 4}%`, top: `${targetC.y}%`, animationDelay: '0ms' }}
+            />
+            <span
+              className="fx-lightning-triple-bolt small"
+              style={{ ...bg, left: `${targetC.x + 4}%`, top: `${targetC.y}%`, animationDelay: '250ms' }}
+            />
+            <span
+              className="fx-lightning-triple-bolt big"
+              style={{ ...bg, left: `${targetC.x}%`, top: `${targetC.y}%`, animationDelay: '550ms' }}
+            />
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
+  // Classe de secousse du plateau (selon l'animation).
+  const boardFxClass = () => {
+    switch (fx) {
+      case 'quake': return 'fx-quake';
+      case 'gaia': return 'fx-gaia';
+      case 'firewave': return 'fx-firewave';
+      case 'icecrystal': return 'fx-icecrystal';
+      case 'gale': return 'fx-gale';
+      case 'lightning': return 'fx-lightning';
+      case 'holybeam': return 'fx-holybeam';
+      case 'darkvoid': return 'fx-darkvoid';
+      case 'rock': return 'fx-rock-shake';
+      default: return '';
+    }
+  };
+
   const tiles = [];
   for (let row = 0; row < GRID; row++) {
     for (let col = 0; col < GRID; col++) {
@@ -226,9 +420,11 @@ export default function FxPrototype({ onBack }: { onBack: () => void }) {
       <div className="fx-prototype-stage">
         <div
           key={runId}
-          className={`combat-board fx-prototype-board ${fx !== 'none' ? `fx-${fx}` : ''}`}
+          className={`combat-board fx-prototype-board ${boardFxClass()}`}
         >
           {tiles}
+          {/* Overlay des animations positionnées (projectiles, spirale, …). */}
+          <div className="fx-overlay">{renderOverlayFx()}</div>
         </div>
       </div>
 
