@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchWorld } from './api/client';
 import { getToken, getUsername, clearSession, getPlayerId } from './api/auth';
 import type { WorldSummary, Hub } from './types/world';
+import AppHeader from './components/AppHeader';
 import WorldTree from './components/WorldTree';
 import City from './components/City';
 import DungeonView from './components/DungeonView';
@@ -20,6 +21,7 @@ import ToastContainer from './components/ToastContainer';
 import CombatTransition from './components/CombatTransition';
 import { useGame } from './game/useGame';
 import { useSettings } from './game/useSettings';
+import { useMergedMembers } from './game/useMergedMembers';
 
 type View =
   | { name: 'world' }
@@ -40,9 +42,6 @@ function App() {
   const [showIconPrototype, setShowIconPrototype] = useState(false);
   // Membre sélectionné pour le panneau de détail (id, null = fermé).
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
-  // Menu déroulant du bandeau (bouton pseudo → Changer de partie / Déconnexion).
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Paramètres utilisateur (validation fin de combat, animation de
   // transition) — persistés en localStorage, réglables depuis le menu 👤.
@@ -98,83 +97,11 @@ function App() {
     () => state?.room?.members.find((m) => m.playerId === myPlayerId)?.isSpectator ?? false,
     [state, myPlayerId]
   );
-  // Ferme le menu déroulant quand on clique en dehors.
-  useEffect(() => {
-    if (!userMenuOpen) return;
-    const onClick = (e: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
-        setUserMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, [userMenuOpen]);
-  // Membre sélectionné (pour le panneau de détail) — résolu depuis l'état.
-  // Pendant le donjon, l'état de ville n'est pas mis à jour : on fusionne les
-  // données d'exploration (XP, PV, niveau…) sur le membre de base, comme le
-  // fait `PartySidebar`. En combat, on fusionne aussi l'état du plateau
-  // (PV/MP/isDead temps réel) pour que le token « vaincu » s'affiche.
-  const selectedMember = useMemo(() => {
-    if (!selectedMemberId) return null;
-    const base = (state?.party.members ?? []).find((m) => m.id === selectedMemberId);
-    if (!base) return null;
-    const exp = exploration?.party.members.find((e) => e.id === base.id);
-    const cu = combat?.units.find((u) => u.id === base.id);
-    if (!exp && !cu) return base;
-    return {
-      ...base,
-      // ⚠️ `xpToNext`/`xpNeeded` en **ternaires** (pas `??`) : au niveau max,
-      // `exp.xpToNext`/`xpNeeded` sont `null` — un `??` retomberait sur la
-      // valeur stale de `base` (ville) et la barre d'XP s'afficherait à tort
-      // au niveau 30. `level`/`xp` gardent `??` (ils ne sont jamais `null`).
-      level: exp?.level ?? base.level,
-      xp: exp?.xp ?? base.xp,
-      xpToNext: exp ? exp.xpToNext : base.xpToNext,
-      xpNeeded: exp ? exp.xpNeeded : base.xpNeeded,
-      hp: cu ? cu.currentHp : exp ? exp.hp : base.hp,
-      maxHp: cu ? cu.maxHp : exp ? exp.maxHp : base.maxHp,
-      mp: cu ? (cu.currentMp ?? base.mp) : exp ? exp.mp : base.mp,
-      maxMp: cu ? (cu.maxMp ?? base.maxMp) : exp ? exp.maxMp : base.maxMp,
-      isDead: cu ? cu.isDead : exp ? exp.isDead : base.isDead,
-      // Détails de fiche à jour pendant le donjon (coffres, équipement, soins).
-      avatar: exp?.avatar ?? base.avatar,
-      equippableWeapons: exp?.equippableWeapons ?? base.equippableWeapons,
-      canDualWield: exp?.canDualWield ?? base.canDualWield,
-      stats: exp?.stats ?? base.stats,
-      skills: exp?.skills ?? base.skills,
-      spells: exp?.spells ?? base.spells,
-      rightHand: exp?.rightHand ?? base.rightHand,
-      leftHand: exp?.leftHand ?? base.leftHand,
-      bag: exp?.bag ?? base.bag,
-      monstronomicon: exp?.monstronomicon ?? base.monstronomicon,
-      learnSlots: exp?.learnSlots ?? base.learnSlots,
-      // Outils ninja (Ninja) : à jour pendant le donjon (création d'outil).
-      nbTools: exp?.nbTools ?? base.nbTools,
-      nbToolsCap: exp?.nbToolsCap ?? base.nbToolsCap,
-    };
-  }, [selectedMemberId, state, exploration, combat]);
-
-  // Liste des membres avec PV/MP **à jour** (fusion exploration/combat sur
-  // l'état de ville) — pour le ciblage des sorts de soin hors combat dans la
-  // fiche perso. Même logique de fusion que `PartySidebar`.
-  const mergedMembers = useMemo(() => {
-    if (!state) return [];
-    const base = state.party.members;
-    const expMembers = exploration?.party.members ?? [];
-    const combatUnits = combat?.units ?? [];
-    return base.map((m) => {
-      const exp = expMembers.find((e) => e.id === m.id);
-      const cu = combatUnits.find((u) => u.id === m.id);
-      return {
-        ...m,
-        hp: cu ? cu.currentHp : exp ? exp.hp : m.hp,
-        maxHp: cu ? cu.maxHp : exp ? exp.maxHp : m.maxHp,
-        mp: cu ? (cu.currentMp ?? m.mp) : exp ? exp.mp : m.mp,
-        maxMp: cu ? (cu.maxMp ?? m.maxMp) : exp ? exp.maxMp : m.maxMp,
-        isDead: cu ? cu.isDead : exp ? exp.isDead : m.isDead,
-      };
-    });
-  }, [state, exploration, combat]);
+  // Membre sélectionné + liste des membres avec PV/MP à jour (fusion
+  // exploration/combat sur l'état de ville) — dans ./game/useMergedMembers.
+  const { selectedMember, mergedMembers } = useMergedMembers({
+    state, exploration, combat, selectedMemberId,
+  });
 
   // Dans une partie, sans personnage, et non spectateur → écran de création.
   const needsCharacter = inRoom && !hasCharacter && !isSpectator;
@@ -336,113 +263,22 @@ function App() {
 
   return (
     <div className="app">
-      <header className="app-header">
-        <img src="/pwa/favicon-32x32.png" alt="Escouade" className="app-header-logo" />
-        <h1>ESCOUADE</h1>
-        {inRoom && state?.room ? (
-          <span className="room-badge" title="Partie en cours">
-            🎮 {state.room.name}
-            {myPlayerId != null && state.room.hostId === myPlayerId && (
-              <button
-                className="room-icon"
-                onClick={() => {
-                  const current = state?.room?.name ?? '';
-                  const name = window.prompt('Nom de la partie :', current);
-                  if (name !== null && name.trim() !== '') actions.partyRename(name);
-                }}
-                title="Renommer la partie (hôte)"
-              >
-                ✏️
-              </button>
-            )}
-            <button
-              className="room-icon"
-              onClick={() => actions.partySave()}
-              title="Sauvegarder la partie"
-            >
-              💾
-            </button>
-          </span>
-        ) : (
-          <span className="room-badge" title="Pas de partie en cours">
-            ⚪ Hors ligne
-          </span>
-        )}
-        <span className="spacer" />
-        {view.name === 'city' && !inDungeon && (
-          <span className="subtitle">📍 {view.hub.name}</span>
-        )}
-        {inDungeon && exploration && (
-          <span className="subtitle">
-            ⚔️ {exploration.dungeonName} — Étage {exploration.floor}/{exploration.totalFloors}
-          </span>
-        )}
-        <button
-          className="user-menu-toggle"
-          onClick={() => setShowTilePrototype(true)}
-          title="Prototype des tuiles générées"
-        >
-          🎨
-        </button>
-        <button
-          className="user-menu-toggle"
-          onClick={() => setShowIconPrototype(true)}
-          title="Prototype des icônes pixel-art"
-        >
-          🖌️
-        </button>
-        <div className="user-menu" ref={userMenuRef}>
-          <button
-            className="user-menu-toggle"
-            onClick={() => setUserMenuOpen((o) => !o)}
-            title="Menu"
-          >
-            👤 {user} ▾
-          </button>
-          {userMenuOpen && (
-            <div className="user-menu-dropdown">
-              <div className="user-menu-settings">
-                <label className="user-menu-setting">
-                  <input
-                    type="checkbox"
-                    checked={settings.confirmCombatEnd}
-                    onChange={(e) => updateSettings({ confirmCombatEnd: e.target.checked })}
-                  />
-                  Valider la fin des combats
-                </label>
-                <label className="user-menu-setting">
-                  <input
-                    type="checkbox"
-                    checked={settings.combatTransition}
-                    onChange={(e) => updateSettings({ combatTransition: e.target.checked })}
-                  />
-                  Animation d'entrée en combat
-                </label>
-              </div>
-              {inRoom && (
-                <button
-                  className="user-menu-item"
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    actions.partyLeave();
-                  }}
-                >
-                  Changer de partie
-                </button>
-              )}
-              <button
-                className="user-menu-item"
-                onClick={() => {
-                  setUserMenuOpen(false);
-                  logout();
-                }}
-              >
-                Déconnexion
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
+      <AppHeader
+        user={user}
+        inRoom={inRoom}
+        state={state}
+        myPlayerId={myPlayerId}
+        actions={actions}
+        cityName={view.name === 'city' && !inDungeon ? view.hub.name : null}
+        dungeonInfo={inDungeon && exploration
+          ? { name: exploration.dungeonName, floor: exploration.floor, totalFloors: exploration.totalFloors }
+          : null}
+        settings={settings}
+        updateSettings={updateSettings}
+        onLogout={logout}
+        onShowTilePrototype={() => setShowTilePrototype(true)}
+        onShowIconPrototype={() => setShowIconPrototype(true)}
+      />
       <div className="app-body">
         {/* Colonne latérale permanente : l'équipe (visible dans une partie). */}
         {inRoom && (
