@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FX_ELEMENTS, type FxKind, type FxSpell } from './fxData';
 
 /**
@@ -30,22 +30,24 @@ const TARGETS = [
 
 export default function FxPrototype({ onBack }: { onBack: () => void }) {
   const [elementKey, setElementKey] = useState(FX_ELEMENTS[0].key);
-  const [fx, setFx] = useState<FxKind>('none');
+  const [activeSpell, setActiveSpell] = useState<FxSpell | null>(null);
   const [runId, setRunId] = useState(0); // force un re-run (remount) des animations
   const timerRef = useRef<number | null>(null);
 
   const element = FX_ELEMENTS.find((e) => e.key === elementKey) ?? FX_ELEMENTS[0];
+  // Effet visuel en cours (dérivé du sort actif) — 'none' = plateau neutre.
+  const fx: FxKind = activeSpell?.fx ?? 'none';
 
   // Relance l'animation : on incrémente runId (remount) puis on nettoie après
   // la durée de l'effet.
   const play = useCallback((spell: FxSpell) => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
-    setFx('none');
+    setActiveSpell(null);
     // Petit délai pour laisser le remount se faire avant de ré-appliquer la classe.
     requestAnimationFrame(() => {
       setRunId((n) => n + 1);
-      setFx(spell.fx);
-      timerRef.current = window.setTimeout(() => setFx('none'), spell.duration);
+      setActiveSpell(spell);
+      timerRef.current = window.setTimeout(() => setActiveSpell(null), spell.duration);
     });
   }, []);
 
@@ -57,8 +59,58 @@ export default function FxPrototype({ onBack }: { onBack: () => void }) {
   const waveDelay = (row: number, col: number) =>
     Math.max(Math.abs(row - CASTER.row), Math.abs(col - CASTER.col));
 
+  // Cases affectées par le **motif de ciblage** du sort actif (clé "row,col").
+  // C'est ce qui distingue une mono-cible d'une vraie zone : seules ces cases
+  // affichent l'effet visuel.
+  const affected = useMemo(() => {
+    const s = new Set<string>();
+    if (!activeSpell) return s;
+    const add = (r: number, c: number) => {
+      if (r >= 0 && r < GRID && c >= 0 && c < GRID) s.add(`${r},${c}`);
+    };
+    const T = TARGETS[0]; // cible principale (mono-cible / ligne)
+    switch (activeSpell.pattern) {
+      case 'board':
+        for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++) add(r, c);
+        break;
+      case 'radial':
+        for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++) {
+          const d = Math.max(Math.abs(r - CASTER.row), Math.abs(c - CASTER.col));
+          if (d >= 1 && d <= 2) add(r, c);
+        }
+        break;
+      case 'single':
+        add(T.row, T.col);
+        break;
+      case 'line':
+        for (let c = 0; c < GRID; c++) add(T.row, c);
+        break;
+      case 'self':
+        add(CASTER.row, CASTER.col);
+        break;
+      case 'teleport':
+        add(CASTER.row, CASTER.col);
+        add(T.row, T.col);
+        break;
+      case 'pull':
+        add(T.row, T.col);
+        add(CASTER.row, CASTER.col);
+        break;
+      case 'push': {
+        add(T.row, T.col);
+        const dr = Math.sign(T.row - CASTER.row);
+        const dc = Math.sign(T.col - CASTER.col);
+        add(T.row + dr * 2, T.col + dc * 2);
+        break;
+      }
+    }
+    return s;
+  }, [activeSpell]);
+
   // Rendu des spans d'animation d'une case, selon le type d'effet.
   const renderTileFx = (row: number, col: number, isCaster: boolean) => {
+    // Seules les cases affectées par le motif de ciblage affichent l'effet.
+    if (!affected.has(`${row},${col}`)) return null;
     const delay = `${waveDelay(row, col) * 200}ms`;
     switch (fx) {
       case 'gaia':
@@ -123,10 +175,12 @@ export default function FxPrototype({ onBack }: { onBack: () => void }) {
   return (
     <div className="fx-prototype">
       <div className="fx-prototype-header">
-        <h2>Prototype des animations de sorts de zone</h2>
+        <h2>Prototype des animations de sorts</h2>
         <p>
           Validation du look avant branchement dans le combat. Chaque élément
-          regroupe les sorts spéciaux de ses démons / eons.
+          regroupe les sorts spéciaux de ses démons / eons ; le motif de
+          ciblage (mono-cible, ligne, zone, tout le plateau…) détermine les
+          cases affectées.
         </p>
         <button className="icon-prototype-back" onClick={onBack}>
           ← Retour
@@ -141,7 +195,7 @@ export default function FxPrototype({ onBack }: { onBack: () => void }) {
             value={elementKey}
             onChange={(e) => {
               setElementKey(e.target.value);
-              setFx('none');
+              setActiveSpell(null);
             }}
             disabled={fx !== 'none'}
           >
