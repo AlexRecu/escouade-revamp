@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CombatState, CombatUnit } from '../types/game';
-import { classTokenUrl, monsterTokenUrl, DEFAULT_TOKEN_URL, defeatedTokenStyle, eonDemonTokenStyle } from '../utils/tokens';
-import { skillRangeLabel } from '../utils/weapons';
-import { consumableIconKey } from '../utils/consumables';
+import { classTokenUrl, monsterTokenUrl } from '../utils/tokens';
 import { spellProjectileIconKey } from '../utils/elementIcon';
-import { tileFor, type BiomeKey } from '../game/tileArt';
 import Icon from './Icon';
 import CollapsibleLog from './CollapsibleLog';
+import { BIOME_KEY, type Submenu } from './combat/combatUtils';
+import { useCombatFx } from './combat/useCombatFx';
+import CombatActionMenu from './combat/CombatActionMenu';
+import CombatBoard from './combat/CombatBoard';
 
 type Props = {
   combat: CombatState;
@@ -35,15 +36,6 @@ type Props = {
   /** Biome du donjon (pour les textures du plateau). */
   biome?: string;
 };
-
-/** Biome (nom serveur) → clé de texture tileArt. */
-const BIOME_KEY: Record<string, BiomeKey> = {
-  Forest: 'forest', Cave: 'cave', Tower: 'tower', Castle: 'castle',
-  Canyon: 'canyon', FrozenLand: 'frozen', Lake: 'lake',
-};
-
-/** Catégorie de sous-menu (les qui ont une liste). */
-type Submenu = 'none' | 'items' | 'skills' | 'spells' | 'tools' | 'eon' | 'summon';
 
 /**
  * Vue de combat interactif (temps réel, tour par tour).
@@ -103,33 +95,8 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
   // personnage dont c'est le tour. Masqué sur desktop (CSS).
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-
-
-  // ── Animation bouclier (protection) ─────────────────────────────────────
-  // Quand le log contient « X protège Y » ou « X se protège », on affiche un
-  // gros 🛡️ animé sur le protecteur pendant 1,2 s.
-  const [shieldFx, setShieldFx] = useState<string | null>(null);
-  const prevLogLenRef = useRef(0);
-  useEffect(() => {
-    const prevLen = prevLogLenRef.current;
-    prevLogLenRef.current = log.length;
-    if (log.length <= prevLen) return;
-    // Vérifier les nouvelles entrées (depuis prevLen).
-    for (let i = prevLen; i < log.length; i++) {
-      const entry = log[i];
-      // « X protège Y » ou « X se protège »
-      const m = entry.match(/^(.+?) (?:se )?protège/);
-      if (m) {
-        const protectorName = m[1];
-        const unit = units.find((u) => u.name === protectorName);
-        if (unit) {
-          setShieldFx(unit.id);
-          const t = setTimeout(() => setShieldFx(null), 1200);
-          return () => clearTimeout(t);
-        }
-      }
-    }
-  }, [log, units]);
+  // Effets visuels (bouclier, dégâts/soin/statuts, action) — dans ./combat/useCombatFx.
+  const { shieldFx, effects, actionFx } = useCombatFx(combat);
 
   // ── Enchaînement des tours IA (animation un ennemi à la fois) ────────────
   // Quand l'état de combat arrive et que l'acteur courant est un **ennemi**
@@ -147,99 +114,6 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     const t = setTimeout(() => onAiStepRef.current(), 950);
     return () => clearTimeout(t);
   }, [combat, placement, result, currentUnitId]);
-
-  // ── Effets visuels ──────────────────────────────────────────────────────
-  // On compare l'état de combat précédent au courant pour détecter : dégâts
-  // (PV ↓), soin (PV ↑), mana (MP ↑) et statuts gagnés (bouclier, poison…).
-  // Chaque effet est une clé `id:nom` ; la classe CSS correspondante anime le
-  // token (flash rouge, étincelle verte, icône de bouclier…).
-  const prevCombatRef = useRef<CombatState | null>(null);
-  const [effects, setEffects] = useState<Record<string, string[]>>({});
-  useEffect(() => {
-    const prev = prevCombatRef.current;
-    prevCombatRef.current = combat;
-    if (!prev) return;
-    const fx: Record<string, string[]> = {};
-    const add = (id: string, e: string) => {
-      (fx[id] ??= []).push(e);
-    };
-    for (const u of combat.units) {
-      const p = prev.units.find((x) => x.id === u.id);
-      if (!p) continue;
-      if (u.currentHp < p.currentHp) add(u.id, 'fx-damage');
-      else if (u.currentHp > p.currentHp) add(u.id, 'fx-heal');
-      if ((u.currentMp ?? 0) > (p.currentMp ?? 0)) add(u.id, 'fx-mp');
-      // Statuts gagnés (ex. Bouclier impénétrable, Poison…).
-      for (const s of u.status ?? []) {
-        if (!(p.status ?? []).some((ps) => ps.name === s.name)) {
-          add(u.id, `fx-status-${s.name.toLowerCase().replace(/[^a-z0-9]/g, '')}`);
-        }
-      }
-    }
-    if (Object.keys(fx).length > 0) {
-      setEffects(fx);
-      const t = setTimeout(() => setEffects({}), 900);
-      return () => clearTimeout(t);
-    }
-  }, [combat]);
-
-  // ── Effet d'action (potion / sort / compétence / attaque de zone) ────────
-  // Le serveur envoie `lastAction` (avec un `seq` croissant) : on détecte le
-  // changement et on anime la nature de l'action. Pour les attaques de zone
-  // (plusieurs cibles affectées), on surligne **toutes** les cases impactées.
-  const prevActionSeqRef = useRef<number>(-1);
-  const [actionFx, setActionFx] = useState<{
-    kind: string;
-    name?: string;
-    actorId: string;
-    targetIds: string[];
-    element?: string;
-  } | null>(null);
-  useEffect(() => {
-    const la = combat.lastAction;
-    if (!la || la.seq === prevActionSeqRef.current) return;
-    prevActionSeqRef.current = la.seq;
-    setActionFx({ kind: la.kind, name: la.name, actorId: la.actorId, targetIds: la.targetIds, element: la.element });
-    // Les sorts de zone (Séisme, Colère de Gaïa) ont une animation plus longue
-    // (fissures en 3 phases / vague de piliers) que les actions classiques.
-    const isZone = la.name === 'Séisme' || la.name === 'Colère de Gaïa';
-    const t = setTimeout(() => setActionFx(null), isZone ? 1900 : 900);
-    return () => clearTimeout(t);
-  }, [combat.lastAction]);
-
-  // Icône d'un statut (pour l'affichage sur le token) : clé d'icône pixel-art.
-  const statusIcon = (name: string): { k: string; emoji: string } => {
-    const n = name.toLowerCase();
-    if (n.includes('étourdi') || n.includes('stun') || n.includes('paralys')) return { k: 'stun', emoji: '💫' };
-    if (n.includes('endormi') || n.includes('sommeil') || n.includes('sleep')) return { k: 'sleep', emoji: '😴' };
-    if (n.includes('confus')) return { k: 'confusion', emoji: '💫' };
-    if (n.includes('dissipation')) return { k: 'dispel', emoji: '🌀' };
-    if (n.includes('grâce') || n.includes('grace') || n.includes('soin') || n.includes('régén')) return { k: 'heal', emoji: '✨' };
-    if (n.includes('mort') || n.includes('death')) return { k: 'death', emoji: '💀' };
-    if (n.includes('torture')) return { k: 'torture', emoji: '⛓️' };
-    if (n.includes('mute') || n.includes('silenc')) return { k: 'mute', emoji: '🤫' };
-    if (n.includes('aveugl') || n.includes('blind')) return { k: 'blind', emoji: '🙈' };
-    if (n.includes('provoq') || n.includes('provoc')) return { k: 'provoke', emoji: '❗' };
-    if (n.includes('saign') || n.includes('bleed')) return { k: 'bleed', emoji: '🩸' };
-    if (n.includes('rage') || n.includes('fureur') && !n.includes('feu')) return { k: 'rage', emoji: '😡' };
-    if (n.includes('esuna') || n.includes('purif')) return { k: 'esuna', emoji: '🧹' };
-    if (n.includes('clone') || n.includes('bunshin')) return { k: 'clone', emoji: '👥' };
-    if (n.includes('crit++')) return { k: 'critPlus', emoji: '🎲' };
-    if (n.includes('crit')) return { k: 'crit', emoji: '🎯' };
-    if (n.includes('immunité') || n.includes('immunite')) return { k: 'magicImmune', emoji: '🛡️' };
-    if (n.includes('exalt')) return { k: 'exalt', emoji: '⭐' };
-    if (n.includes('bouclier') || n.includes('impénétrable') || n.includes('garde')) return { k: 'shield', emoji: '🛡️' };
-    if (n.includes('poison') || n.includes('empoison')) return { k: 'poison', emoji: '☠️' };
-    if (n.includes('brûlure') || n.includes('brûl') || n.includes('feu') || n.includes('fureur')) return { k: 'fire', emoji: '🔥' };
-    if (n.includes('gel') || n.includes('glace') || n.includes('froid')) return { k: 'ice', emoji: '❄️' };
-    if (n.includes('célérité') || n.includes('celerite')) return { k: 'lightning', emoji: '⚡' };
-    if (n.includes('fossile')) return { k: 'earth', emoji: '🪨' };
-    if (n.includes('argent')) return { k: 'gold', emoji: '💰' };
-    if (n.includes('no roll')) return { k: 'bow', emoji: '🏹' };
-    if (n.includes('renvoi')) return { k: 'flee', emoji: '💨' };
-    if (n.includes('foi')) return { k: 'holy', emoji: '✨' };
-    return { k: '', emoji: '•' };
-  };
 
   // Cases de déplacement valides : toutes les cases à **Chebyshev ≤ moveRange**
   // (budget de déplacement restant), libres. Le héros peut donc faire tout son
@@ -371,17 +245,6 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
     return { from, to, iconKey, key: actionFx.actorId + actionFx.targetIds.join(',') };
   }, [actionFx, units, gridSize]);
 
-  // Icône de la dernière action (potion / sort / compétence / attaque) : clé d'icône pixel-art.
-  const actionIcon = (kind: string): { k: string; emoji: string } => {
-    switch (kind) {
-      case 'item': return { k: 'potion', emoji: '🧪' };
-      case 'spell': return { k: 'spell', emoji: '✨' };
-      case 'skill': return { k: 'skill', emoji: '⚡' };
-      case 'combo': return { k: 'combo', emoji: '🌀' };
-      default: return { k: 'attack', emoji: '⚔️' };
-    }
-  };
-
   // Unité par position (pour afficher sur le plateau).
   const unitAt = useMemo(() => {
     const m = new Map<string, CombatUnit>();
@@ -510,270 +373,24 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
   const renderActionMenu = () => {
     if (!currentUnit || !actions) return null;
     return (
-      <>
-        {/* Grille de catégories (style Pokémon). L'**Eon** a un menu réduit
-            (Déplacer / Eon / Fuir) : il ne peut que lancer ses compétences
-            (coût en PT). L'**Invocateur** a un bouton « Invoquer » en plus. */}
-        <div className="action-grid">
-          <button
-            className={`action-cat ${mode === 'move' ? 'active' : ''}`}
-            disabled={!actions.canMove}
-            onClick={() => { setMobileMenuOpen(false); setMode(mode === 'move' ? 'idle' : 'move'); setPendingAction(null); setSubmenu('none'); }}
-          >
-            <Icon k="move" size={16} /> Déplacer
-          </button>
-          {currentUnit.isEon ? (
-            <>
-              <button
-                className={`action-cat ${submenu === 'eon' ? 'active' : ''}`}
-                disabled={actions.eonSkills.length === 0}
-                onClick={() => toggleSubmenu('eon')}
-              >
-                <Icon k="eon" size={16} /> Eon
-              </button>
-              <button className="action-cat action-flee" onClick={onFlee}>
-                <Icon k="flee" size={16} /> Fuir
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                className={`action-cat ${pendingAction?.action === 'attack' ? 'active' : ''}`}
-                disabled={!actions.canAct || actions.attack.validTargets.length === 0}
-                onClick={() => { setSubmenu('none'); launchAction('attack', undefined, undefined, actions.attack.validTargets); }}
-              >
-                <Icon k="attack" size={16} /> Attaquer
-              </button>
-              <button
-                className={`action-cat ${submenu === 'items' ? 'active' : ''}`}
-                disabled={!actions.canAct || actions.items.length === 0}
-                onClick={() => toggleSubmenu('items')}
-              >
-                <Icon k="bag" size={16} /> Objets
-              </button>
-              <button
-                className={`action-cat ${submenu === 'skills' ? 'active' : ''}`}
-                disabled={!actions.canAct || actions.skills.length === 0}
-                onClick={() => toggleSubmenu('skills')}
-              >
-                {isSamurai
-                  ? <><Icon k="combo" size={16} /> Combo</>
-                  : <><Icon k="skill" size={16} /> Compétences</>}
-              </button>
-              {isNinja ? (
-                /* Le Ninja n'a pas de sorts (ceux-ci appartiennent à l'Assassin) :
-                    le bouton « Sorts » est remplacé par « Outil » (parchemins). */
-                <button
-                  className={`action-cat ${submenu === 'tools' ? 'active' : ''}`}
-                  disabled={!actions.canAct || actions.tools.length === 0}
-                  onClick={() => toggleSubmenu('tools')}
-                >
-                  <Icon k="scroll" size={16} /> Outil
-                </button>
-              ) : (
-                <button
-                  className={`action-cat ${submenu === 'spells' ? 'active' : ''}`}
-                  disabled={!actions.canAct || actions.spells.length === 0}
-                  onClick={() => toggleSubmenu('spells')}
-                >
-                  <Icon k="spell" size={16} /> Sorts
-                </button>
-              )}
-              {actions.canSummonEon && (
-                <button
-                  className={`action-cat action-summon ${submenu === 'summon' ? 'active' : ''}`}
-                  disabled={!actions.canAct}
-                  onClick={() => toggleSubmenu('summon')}
-                >
-                  <Icon k="summon" size={16} /> Invoquer
-                </button>
-              )}
-              <button className="action-cat action-flee" onClick={onFlee}>
-                <Icon k="flee" size={16} /> Fuir
-              </button>
-            </>
-          )}
-        </div>
-
-        {/* Sous-menu : liste de la catégorie sélectionnée. */}
-        {submenu === 'items' && (
-          <div className="submenu">
-            <div className="submenu-header">
-              <span>Objets</span>
-              <button className="submenu-close" onClick={() => setSubmenu('none')}>✕</button>
-            </div>
-            <div className="submenu-list">
-              {groupedItems.map((g) => (
-                <button
-                  key={g.id}
-                  className={`submenu-item ${pendingAction?.name === g.id ? 'active' : ''}`}
-                  disabled={g.validTargets.length === 0}
-                  onClick={() => launchAction('item', g.id, { item: { id: g.id, name: g.name } }, g.validTargets)}
-                >
-                  <Icon k={consumableIconKey(g.name) ?? 'potion'} size={16} /> {g.name}
-                  {g.count > 1 && <span className="bag-count"> ×{g.count}</span>}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {submenu === 'tools' && (
-          <div className="submenu">
-            <div className="submenu-header">
-              <span>Outils</span>
-              <button className="submenu-close" onClick={() => setSubmenu('none')}>✕</button>
-            </div>
-            <div className="submenu-list">
-              {actions.tools.map((t) => (
-                <button
-                  key={t.id}
-                  className={`submenu-item ${pendingAction?.name === t.id ? 'active' : ''}`}
-                  disabled={t.validTargets.length === 0}
-                  onClick={() => launchAction('item', t.id, { item: { id: t.id, name: t.name } }, t.validTargets)}
-                >
-                  <Icon k="scroll" size={16} /> {t.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {submenu === 'skills' && (
-          <div className="submenu">
-            <div className="submenu-header">
-              <span>{isSamurai ? 'Combo' : 'Compétences'}</span>
-              <button className="submenu-close" onClick={() => setSubmenu('none')}>✕</button>
-            </div>
-            <div className="submenu-list">
-              {actions.skills.map((sk) => {
-                const notEnoughAp = currentUnit.currentAp! < sk.apCost;
-                const notEnoughMp = (currentUnit.currentMp ?? 0) < (sk.mpCost ?? 0);
-                const notEnoughHp = currentUnit.currentHp <= (sk.hpCost ?? 0);
-                const noTarget = sk.validTargets.length === 0;
-                // Explication de la grisaille : AP/MP/PV insuffisants, hors
-                // de portée, ou compétence intrinsèquement désactivée
-                // (ex. "Apprendre" sans slot). Affichée en tooltip.
-                const disabledReason = sk.disabled
-                  ? sk.disabledReason ?? 'Indisponible'
-                  : notEnoughAp
-                    ? `AP insuffisante (${sk.apCost} requis, ${currentUnit.currentAp} dispo)`
-                    : notEnoughMp
-                      ? `MP insuffisants (${sk.mpCost} requis, ${currentUnit.currentMp ?? 0} dispo)`
-                      : notEnoughHp
-                        ? `PV insuffisants (${sk.hpCost} requis, ${currentUnit.currentHp} dispo)`
-                        : noTarget
-                          ? 'Hors de portée — rapprochez-vous de la cible'
-                          : null;
-                return (
-                  <button
-                    key={sk.name}
-                    className={`submenu-item ${pendingAction?.name === sk.name ? 'active' : ''}`}
-                    disabled={sk.disabled || notEnoughAp || notEnoughMp || notEnoughHp || noTarget}
-                    title={disabledReason ? `${sk.description}\n⚠️ ${disabledReason}` : sk.description}
-                    onClick={() => launchAction('skill', sk.name, { skill: { name: sk.name } }, sk.validTargets)}
-                  >
-                    {sk.name}{' '}
-                    <span className="action-cost">({sk.apCost} AP)</span>
-                    {(sk.mpCost ?? 0) > 0 && (
-                      <span className="action-cost action-cost-mp">({sk.mpCost} MP)</span>
-                    )}
-                    {(sk.hpCost ?? 0) > 0 && (
-                      <span className="action-cost action-cost-hp">({sk.hpCost} PV)</span>
-                    )}{' '}
-                    <span className="action-range" title="Portée de ciblage">{skillRangeLabel(sk)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        {submenu === 'spells' && (
-          <div className="submenu">
-            <div className="submenu-header">
-              <span>Sorts</span>
-              <button className="submenu-close" onClick={() => setSubmenu('none')}>✕</button>
-            </div>
-            <div className="submenu-list">
-              {actions.spells.map((sp) => (
-                <button
-                  key={sp.name}
-                  className={`submenu-item ${pendingAction?.name === sp.name ? 'active' : ''}`}
-                  disabled={(currentUnit.currentMp ?? 0) < (sp.mpCost ?? 0) || sp.validTargets.length === 0}
-                  title={sp.description}
-                  onClick={() => launchAction('spell', sp.name, { spell: { name: sp.name } }, sp.validTargets)}
-                >
-                  {sp.name} <span className="action-cost">({sp.mpCost ?? 0} MP)</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Sous-menu : compétences de l'Eon (coût en PT). L'Eon peut en
-            enchaîner plusieurs par tour (limitées par les PT restants). */}
-        {submenu === 'eon' && (
-          <div className="submenu">
-            <div className="submenu-header">
-              <span>Eon · {currentUnit.currentTransePoint ?? 0} PT</span>
-              <button className="submenu-close" onClick={() => setSubmenu('none')}>✕</button>
-            </div>
-            <div className="submenu-list">
-              {actions.eonSkills.map((sk) => {
-                const notEnoughTp = (currentUnit.currentTransePoint ?? 0) < sk.tp;
-                const noTarget = sk.validTargets.length === 0;
-                const disabledReason = notEnoughTp
-                  ? `PT insuffisants (${sk.tp} requis, ${currentUnit.currentTransePoint ?? 0} dispo)`
-                  : noTarget
-                    ? 'Aucune cible à portée'
-                    : null;
-                return (
-                  <button
-                    key={sk.name}
-                    className={`submenu-item ${pendingAction?.name === sk.name ? 'active' : ''}`}
-                    disabled={notEnoughTp || noTarget}
-                    title={disabledReason ? `${sk.description}\n⚠️ ${disabledReason}` : sk.description}
-                    onClick={() => launchAction('skill', sk.name, { skill: { name: sk.name } }, sk.validTargets)}
-                  >
-                    {sk.name} <span className="action-cost">({sk.tp} PT)</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Sous-menu : choix de l'Eon à invoquer (Invocateur). L'invocation
-            consomme le tour ; l'Eon agit au tour suivant. */}
-        {submenu === 'summon' && (
-          <div className="submenu">
-            <div className="submenu-header">
-              <span>Invoquer un Eon</span>
-              <button className="submenu-close" onClick={() => setSubmenu('none')}>✕</button>
-            </div>
-            <div className="submenu-list">
-              {actions.summonableEons.map((name) => (
-                <button
-                  key={name}
-                  className="submenu-item"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setSubmenu('none');
-                    onAct(currentUnit.id, 'summonEon', null, { eon: { name } });
-                  }}
-                >
-                  <Icon k="summon" size={16} /> {name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {mode === 'target' && (
-          <p className="combat-hint">Cliquez sur une cible clignotante pour valider.</p>
-        )}
-        {mode === 'move' && (
-          <p className="combat-hint">Cliquez sur une case verte pour vous déplacer.</p>
-        )}
-      </>
+      <CombatActionMenu
+        currentUnit={currentUnit}
+        actions={actions}
+        mode={mode}
+        submenu={submenu}
+        pendingAction={pendingAction}
+        groupedItems={groupedItems}
+        isSamurai={isSamurai}
+        isNinja={isNinja}
+        launchAction={launchAction}
+        toggleSubmenu={toggleSubmenu}
+        setSubmenu={setSubmenu}
+        setMode={setMode}
+        setPendingAction={setPendingAction}
+        setMobileMenuOpen={setMobileMenuOpen}
+        onAct={onAct}
+        onFlee={onFlee}
+      />
     );
   };
 
@@ -808,252 +425,31 @@ export default function CombatView({ combat, onPlace, onConfirmPlacement, onMove
 
       <div className="combat-body">
         {/* Plateau 8x8 */}
-        <div className="combat-board-wrap">
-          {/* File d'ordre des actions du tour (héros + ennemis, par vitesse). */}
-          {actionOrder.length > 0 && (
-            <div className="combat-order">
-              <span className="combat-order-label">Ordre :</span>
-              {actionOrder.map((entry, i) => (
-                <span
-                  key={`${entry.id}-${i}`}
-                  className={`order-chip ${entry.type === 'Hero' ? 'order-hero' : 'order-enemy'} ${entry.acted ? 'order-acted' : ''} ${entry.id === currentUnitId ? 'order-current' : ''}`}
-                  title={`${entry.name} (vitesse ${entry.speed})`}
-                >
-                  <Icon k={entry.type === 'Hero' ? 'hero' : 'demon'} size={16} />{' '}
-                  {entry.name}
-                </span>
-              ))}
-            </div>
-          )}
-          <div
-            className={`combat-board ${zoneFx ? `fx-${zoneFx.type}` : ''}`}
-            style={{
-              gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
-              gridTemplateRows: `repeat(${gridSize}, 1fr)`,
-            }}
-          >
-            {Array.from({ length: gridSize * gridSize }).map((_, i) => {
-              const row = Math.floor(i / gridSize);
-              const col = i % gridSize;
-              const key = `${row},${col}`;
-              const unit = unitAt.get(key);
-              const isCurrent = unit?.id === currentUnitId;
-              const isMoveTarget = mode === 'move' && moveTargets.has(key);
-              const isTarget = mode === 'target' && targetPositions.has(key);
-              const isMoveEnemyTarget = mode === 'moveEnemy' && moveEnemyTargets.has(key);
-              // Phase de placement : cases valides (lignes 6-7 libres) + héros sélectionné.
-              const isPlacementTarget = placement && placementTargets.has(key);
-              const isPlacingHero = placement && unit?.id === placingHeroId;
-              const isEven = (row + col) % 2 === 0;
-
-              let cls = `combat-tile ${isEven ? 'tile-light' : 'tile-dark'}`;
-              if (isMoveTarget) cls += ' tile-move';
-              if (isTarget) cls += ' tile-target';
-              if (isMoveEnemyTarget) cls += ' tile-move';
-              if (isCurrent) cls += ' tile-current';
-              if (isPlacementTarget) cls += ' tile-placement';
-              if (isPlacingHero) cls += ' tile-placing';
-              // Case impactée par la dernière action (attaque de zone, soin…).
-              if (actionFx && actionZonePositions.has(key)) cls += ' tile-action-zone';
-              // Animation de zone : masque le débordement du pilier de Gaïa.
-              if (zoneFx) cls += ' fx-zone-tile';
-
-              // Texture du sol du biome (toutes les cases = floor).
-              const tileUrl = biomeKey
-                ? tileFor(biomeKey, 'floor', row, col, 0)
-                : undefined;
-
-              return (
-                <div
-                  key={key}
-                  className={cls}
-                  style={tileUrl
-                    ? {
-                        backgroundImage: `url(${tileUrl})`,
-                        backgroundSize: 'cover',
-                        backgroundPosition: 'center',
-                        imageRendering: 'pixelated',
-                      }
-                    : undefined}
-                  onClick={() => handleTileClick(row, col)}
-                  title={unit ? `${unit.name} (${unit.currentHp}/${unit.maxHp})` : undefined}
-                >
-                  {/* Séisme : fissures lézardées en 3 phases sur chaque case. */}
-                  {zoneFx?.type === 'quake' && (
-                    <>
-                      <span className="fx-quake-crack fx-quake-phase1" />
-                      <span className="fx-quake-crack fx-quake-phase2" />
-                      <span className="fx-quake-crack fx-quake-phase3" />
-                    </>
-                  )}
-                  {/* Colère de Gaïa : pilier de terre par case, en vague
-                      circulaire (délai = distance de Chebyshev au lanceur). */}
-                  {zoneFx?.type === 'gaia' && zoneFx.caster && (
-                    <span
-                      className="fx-gaia-pillar"
-                      style={{
-                        animationDelay:
-                          `${Math.max(Math.abs(row - zoneFx.caster.row), Math.abs(col - zoneFx.caster.col)) * 200}ms`,
-                      }}
-                    />
-                  )}
-                </div>
-              );
-            })}
-
-            {/* Couche des unités (overlay) : positionnée en % de case, la
-                transition CSS anime le déplacement (interpolation). Les unités
-                mortes restent affichées (token vaincu) tant que le combat dure. */}
-            <div className="combat-units-layer">
-              {units
-                .filter((u) => !u.isReplaced)
-                .map((unit) => {
-                  const isCurrent = unit.id === currentUnitId;
-                  const isPlacingHero = placement && unit.id === placingHeroId;
-                  const fx = effects[unit.id] ?? [];
-                  const fxCls = fx.length ? ` ${fx.join(' ')}` : '';
-                  // Token vaincu : sprite sheet (héros) ou token grisé (monstres).
-                  const defeatedStyle = unit.isDead
-                    ? unit.type === 'Hero'
-                      ? defeatedTokenStyle(unit.jobName ?? '')
-                      : null
-                    : null;
-                  // Token Eon / Démon : cellule du sprite sheet `eon_demon_sprites.png`
-                  // (l'Eon invoqué et le démon de zone n'ont pas de token dédié).
-                  const spriteStyle = unit.spriteKey
-                    ? eonDemonTokenStyle(unit.spriteKey)
-                    : null;
-                  // L'unité courante (tour du joueur) est **cliquable** : elle
-                  // ouvre le menu d'actions (bottom-sheet sur mobile). Mais
-                  // **uniquement en mode neutre** : en ciblage (target) ou en
-                  // déplacement (move), le clic doit passer à la tuile en
-                  // dessous (ex. cibler un objet sur soi-même) et non rouvrir
-                  // le menu — sinon l'overlay intercepte le clic (stopPropagation)
-                  // et rien ne se passe sur desktop.
-                  const isPlayerTurn =
-                    !placement && !isOver && unit.id === currentUnitId && mode === 'idle';
-                  return (
-                    <div
-                      key={unit.id}
-                      className={`combat-unit-overlay${isPlayerTurn ? ' unit-clickable' : ''}`}
-                      style={{
-                        transform: `translate(${unit.position.col * 100}%, ${unit.position.row * 100}%)`,
-                      }}
-                      onClick={
-                        isPlayerTurn
-                          ? (e) => {
-                              e.stopPropagation();
-                              setMobileMenuOpen(true);
-                            }
-                          : undefined
-                      }
-                    >
-                      <div
-                        className={`combat-unit ${unit.type === 'Hero' ? 'unit-hero' : 'unit-enemy'} ${isCurrent ? 'unit-active' : ''} ${isPlacingHero ? 'unit-placing' : ''} ${unit.isDead ? 'unit-dead' : ''}${fxCls}`}
-                      >
-                        {/* Token : vaincu (sprite sheet héros) > Eon/Démon (sprite
-                            sheet) > image classique. */}
-                        {defeatedStyle ? (
-                          <div className="unit-token unit-token-defeated" style={defeatedStyle} />
-                        ) : spriteStyle ? (
-                          <div className="unit-token unit-token-sprite" style={spriteStyle} />
-                        ) : (
-                          <img
-                            className="unit-token"
-                            src={unitTokenUrl(unit)}
-                            alt={unit.name}
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).src = DEFAULT_TOKEN_URL;
-                            }}
-                          />
-                        )}
-                        {/* Badge de la dernière action (potion / sort / compétence). */}
-                        {actionFx && actionFx.actorId === unit.id && (
-                          <span
-                            className={`unit-action-badge fx-action-${actionFx.kind}`}
-                            title={actionFx.name ?? actionFx.kind}
-                          >
-                            {(() => { const ic = actionIcon(actionFx.kind); return ic.k ? <Icon k={ic.k} size={16} fallback={ic.emoji} /> : ic.emoji; })()}
-                          </span>
-                        )}
-                        {/* Animation bouclier : gros 🛡️ quand la protection se déclenche. */}
-                        {shieldFx === unit.id && (
-                          <span className="unit-shield-fx">🛡️</span>
-                        )}
-                        {/* Infos superposées sur le token (nom + barres PV/AP avec valeurs). */}
-                        <div className="unit-overlay">
-                          <span className="unit-name">{unit.name}</span>
-                          <div className="unit-hpbar">
-                            <div
-                              className="unit-hpfill"
-                              style={{ width: `${(unit.currentHp / unit.maxHp) * 100}%` }}
-                            />
-                            <span className="unit-barval unit-hpval">{unit.currentHp}/{unit.maxHp}</span>
-                          </div>
-                          {/* Barre d'AP (jaune) — visible pour les héros qui ont des AP. */}
-                          {unit.type === 'Hero' && unit.maxAp ? (
-                            <div className="unit-apbar">
-                              <div
-                                className="unit-apfill"
-                                style={{ width: `${(unit.currentAp! / unit.maxAp) * 100}%` }}
-                              />
-                              <span className="unit-barval unit-apval">{unit.currentAp}/{unit.maxAp}</span>
-                            </div>
-                          ) : null}
-                          {/* Barre de PT (violet) — visible pour l'Eon invoqué. */}
-                          {unit.isEon && unit.maxTransePoint ? (
-                            <div className="unit-tpbar">
-                              <div
-                                className="unit-tpfill"
-                                style={{ width: `${((unit.currentTransePoint ?? 0) / unit.maxTransePoint) * 100}%` }}
-                              />
-                              <span className="unit-barval unit-tpval">{unit.currentTransePoint}/{unit.maxTransePoint}</span>
-                            </div>
-                          ) : null}
-                        </div>
-                        {(unit.status ?? []).length > 0 && (
-                          <span className="unit-status-icons">
-                            {unit.status.map((s, si) => (
-                              <span
-                                key={si}
-                                className={`status-icon ${fx.includes(`fx-status-${s.name.toLowerCase().replace(/[^a-z0-9]/g, '')}`) ? 'fx-status-new' : ''}`}
-                                title={s.name}
-                              >
-                                {(() => { const ic = statusIcon(s.name); return ic.k ? <Icon k={ic.k} size={16} fallback={ic.emoji} /> : ic.emoji; })()}
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              {/* Projectile d'attaque à distance / sort (acteur → cible) :
-                  icône pixel-art de l'élément du sort (fire, ice, …). */}
-              {projectile && (
-                <div
-                  key={projectile.key}
-                  className="combat-projectile"
-                  style={{
-                    ['--from-x' as string]: `${projectile.from.x}%`,
-                    ['--from-y' as string]: `${projectile.from.y}%`,
-                    ['--to-x' as string]: `${projectile.to.x}%`,
-                    ['--to-y' as string]: `${projectile.to.y}%`,
-                  }}
-                >
-                  <span className="combat-projectile-core">
-                    <Icon k={projectile.iconKey} size={22} />
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="combat-legend">
-            <span><i className="legend-swatch swatch-move" /> Déplacement</span>
-            <span><i className="legend-swatch swatch-target" /> Cible</span>
-            <span><i className="legend-swatch swatch-current" /> Au tour</span>
-          </div>
-        </div>
+        <CombatBoard
+          gridSize={gridSize}
+          biomeKey={biomeKey}
+          units={units}
+          unitAt={unitAt}
+          currentUnitId={currentUnitId}
+          actionOrder={actionOrder}
+          mode={mode}
+          moveTargets={moveTargets}
+          targetPositions={targetPositions}
+          moveEnemyTargets={moveEnemyTargets}
+          placement={!!placement}
+          placementTargets={placementTargets}
+          placingHeroId={placingHeroId}
+          effects={effects}
+          actionFx={actionFx}
+          shieldFx={shieldFx}
+          actionZonePositions={actionZonePositions}
+          zoneFx={zoneFx}
+          projectile={projectile}
+          isOver={isOver}
+          unitTokenUrl={unitTokenUrl}
+          onTileClick={handleTileClick}
+          onUnitClick={() => setMobileMenuOpen(true)}
+        />
 
         {/* Panneau latéral : actions + journal */}
         <div className="combat-side">
