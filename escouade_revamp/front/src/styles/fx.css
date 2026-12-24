@@ -1,0 +1,165 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Animations de sorts de zone — Séisme & Colère de Gaïa
+   (prototype : .fx-prototype-board ; branchement combat : mêmes classes)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Séisme : secousse du damier ──────────────────────────────────────── */
+@keyframes fx-quake-shake {
+  0%   { transform: translate(0, 0); }
+  10%  { transform: translate(-3px, 2px); }
+  20%  { transform: translate(4px, -2px); }
+  30%  { transform: translate(-4px, -3px); }
+  40%  { transform: translate(3px, 3px); }
+  50%  { transform: translate(-3px, 1px); }
+  60%  { transform: translate(4px, -1px); }
+  70%  { transform: translate(-2px, 3px); }
+  80%  { transform: translate(2px, -2px); }
+  90%  { transform: translate(-1px, 1px); }
+  100% { transform: translate(0, 0); }
+}
+.fx-quake {
+  animation: fx-quake-shake 0.5s linear 2; /* 2 secousses ≈ 1s */
+}
+
+/* ── Séisme : fissures lézardées en 3 phases sur chaque case ──────────── */
+/* 3 couches superposées, chacune avec son propre délai (animationDelay) :
+   - phase1 : petites fissures courtes et fines (apparaît en premier)
+   - phase2 : grandes fissures plus longues et épaisses
+   - phase3 : trou central sombre + fissures qui rayonnent autour
+   Les chemins SVG sont **zigzag** (lézardés), pas des lignes droites. */
+.fx-quake-crack {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-size: 100% 100%;
+  background-position: center;
+  opacity: 0;
+}
+/* Phase 1 : petites fissures (fines, courtes). */
+.fx-quake-phase1 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg stroke='%2305040a' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M50 50 L46 42 L49 35 L45 28'/%3E%3Cpath d='M50 50 L58 46 L64 49 L70 44'/%3E%3Cpath d='M50 50 L44 58 L47 65 L42 71'/%3E%3Cpath d='M50 50 L57 55 L63 53 L69 58'/%3E%3C/g%3E%3C/svg%3E");
+  animation: fx-quake-p1 1.7s ease-out forwards;
+}
+/* Phase 2 : grandes fissures (épaisses, longues). */
+.fx-quake-phase2 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg stroke='%2305040a' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M50 50 L44 40 L48 30 L41 18 L46 8'/%3E%3Cpath d='M50 50 L60 44 L68 48 L78 40 L86 44'/%3E%3Cpath d='M50 50 L42 60 L46 70 L38 80 L43 90'/%3E%3Cpath d='M50 50 L58 58 L66 55 L76 62 L84 58'/%3E%3Cpath d='M50 50 L38 46 L30 50 L20 44'/%3E%3C/g%3E%3C/svg%3E");
+  animation: fx-quake-p2 1.7s ease-out forwards;
+  animation-delay: 0.45s;
+}
+/* Phase 3 : grand trou irrégulier (polygone organique) + fissures rayonnantes. */
+.fx-quake-phase3 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg stroke='%2305040a' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M50 50 L40 38 L44 28 L36 16'/%3E%3Cpath d='M50 50 L62 42 L70 46 L82 36'/%3E%3Cpath d='M50 50 L40 62 L44 72 L34 84'/%3E%3Cpath d='M50 50 L60 60 L68 57 L80 66'/%3E%3Cpath d='M50 50 L36 52 L26 48 L14 54'/%3E%3Cpath d='M50 50 L54 36 L50 26 L56 14'/%3E%3C/g%3E%3Cpath d='M50 30 L64 36 L70 50 L62 64 L48 70 L34 62 L30 48 L40 34 Z' fill='%2305040a'/%3E%3Cpath d='M50 30 L64 36 L70 50 L62 64 L48 70 L34 62 L30 48 L40 34 Z' fill='none' stroke='%231a1420' stroke-width='2.5'/%3E%3C/svg%3E");
+  animation: fx-quake-p3 1.7s ease-out forwards;
+  animation-delay: 0.9s;
+}
+@keyframes fx-quake-p1 {
+  0%   { opacity: 0; transform: scale(0.5); }
+  12%  { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0.9; transform: scale(1); }
+}
+@keyframes fx-quake-p2 {
+  0%   { opacity: 0; transform: scale(0.6); }
+  15%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 1; transform: scale(1.03); }
+}
+@keyframes fx-quake-p3 {
+  0%   { opacity: 0; transform: scale(0.4); }
+  20%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 1; transform: scale(1.05); }
+}
+
+/* ── Colère de Gaïa : piliers de terre en vague circulaire ────────────── */
+/* Un pilier par case : rectangle vertical qui monte du sol (scaleY depuis
+   le bas). Le délai par case (animationDelay, passé en inline) crée la
+   propagation en vague circulaire autour du lanceur. */
+.fx-gaia-pillar {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 42%;
+  height: 150%;
+  transform: translateX(-50%) scaleY(0);
+  transform-origin: bottom center;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    #3a2a1a 0%,
+    #5a4028 35%,
+    #7a5a38 70%,
+    #9a7a4e 100%
+  );
+  border-radius: 4px 4px 0 0;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.4),
+    0 0 8px rgba(122, 90, 56, 0.5);
+  /* Vague nette : monte vite puis descend vite (pas de plateau). Le délai
+     par anneau (inline) fait se propager l'onde de choc. */
+  animation: fx-gaia-pillar 1s ease-in-out forwards;
+}
+@keyframes fx-gaia-pillar {
+  0%   { transform: translateX(-50%) scaleY(0); opacity: 0; }
+  30%  { transform: translateX(-50%) scaleY(1); opacity: 1; }
+  55%  { transform: translateX(-50%) scaleY(0.85); opacity: 1; }
+  100% { transform: translateX(-50%) scaleY(0); opacity: 0; }
+}
+/* Légère secousse du plateau pendant Colère de Gaïa (plus douce que Séisme). */
+.fx-gaia {
+  animation: fx-quake-shake 0.4s linear 3;
+}
+
+/* ── Conteneur du prototype ───────────────────────────────────────────── */
+.fx-prototype {
+  max-width: 640px;
+  margin: 24px auto;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.fx-prototype-header { text-align: center; }
+.fx-prototype-controls {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.fx-prototype-controls button {
+  padding: 10px 16px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.fx-prototype-controls button:disabled { opacity: 0.5; cursor: default; }
+.fx-prototype-stage {
+  display: flex;
+  justify-content: center;
+}
+/* Pendant une animation de zone (Séisme / Colère de Gaïa), on masque le
+   débordement du pilier de Gaïa (150% de hauteur) pour reproduire le look
+   validé du prototype (piliers contenus dans leur case). */
+.fx-zone-tile {
+  overflow: hidden;
+}
+.fx-prototype-board {
+  width: min(80vw, 440px);
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  gap: 2px;
+  overflow: hidden;
+}
+.fx-prototype-tile {
+  overflow: hidden;
+  border-radius: 3px;
+}
+.fx-prototype-token {
+  position: absolute;
+  font-size: 20px;
+  z-index: 6;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.fx-prototype-legend {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  font-size: 14px;
+  opacity: 0.8;
+}

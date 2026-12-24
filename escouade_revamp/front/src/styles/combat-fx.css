@@ -1,0 +1,485 @@
+/* ── Effets visuels de combat ─────────────────────────────────────────── */
+/* Flash de dégâts : le token clignote en rouge + secousse. */
+.combat-unit.fx-damage .unit-token {
+  animation: fx-damage 0.6s ease-out;
+}
+@keyframes fx-damage {
+  0% { filter: none; transform: translateX(0); }
+  15% { filter: brightness(1.6) saturate(2) hue-rotate(-30deg); transform: translateX(-3px); }
+  30% { transform: translateX(3px); }
+  45% { transform: translateX(-2px); }
+  60% { transform: translateX(2px); }
+  100% { filter: none; transform: translateX(0); }
+}
+/* Soin : halo vert + montée d'étincelles. */
+.combat-unit.fx-heal .unit-token {
+  animation: fx-heal 0.8s ease-out;
+}
+@keyframes fx-heal {
+  0% { box-shadow: 0 0 0 0 rgba(69, 201, 138, 0); }
+  40% { box-shadow: 0 0 14px 4px rgba(69, 201, 138, 0.9); filter: brightness(1.4); }
+  100% { box-shadow: 0 0 0 0 rgba(69, 201, 138, 0); filter: none; }
+}
+/* Gain de mana : halo bleu. */
+.combat-unit.fx-mp .unit-token {
+  animation: fx-mp 0.8s ease-out;
+}
+@keyframes fx-mp {
+  0% { box-shadow: 0 0 0 0 rgba(90, 140, 255, 0); }
+  40% { box-shadow: 0 0 14px 4px rgba(90, 140, 255, 0.9); }
+  100% { box-shadow: 0 0 0 0 rgba(90, 140, 255, 0); }
+}
+/* Icône de statut flottante (bouclier, poison…) au-dessus du token. */
+.unit-status-icons {
+  position: absolute;
+  top: -6px;
+  right: -2px;
+  display: flex;
+  gap: 1px;
+  font-size: clamp(8px, 1.3vw, 12px);
+  pointer-events: none;
+  z-index: 6;
+}
+.unit-status-icons .status-icon {
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+}
+/* Apparition d'un statut : pop. */
+.unit-status-icons .status-icon.fx-status-new {
+  animation: fx-status-pop 0.5s ease-out;
+}
+@keyframes fx-status-pop {
+  0% { transform: scale(0); }
+  60% { transform: scale(1.5); }
+  100% { transform: scale(1); }
+}
+/* ── Animation des attaques de zone (cases impactées) ─────────────────── */
+.combat-tile.tile-action-zone {
+  background: rgba(255, 180, 40, 0.35);
+  box-shadow: inset 0 0 0 2px rgba(255, 180, 40, 0.9);
+  animation: fx-zone-flash 0.9s ease-out;
+}
+@keyframes fx-zone-flash {
+  0% { background: rgba(255, 180, 40, 0.6); box-shadow: inset 0 0 0 3px rgba(255, 180, 40, 1); }
+  50% { background: rgba(255, 120, 40, 0.4); box-shadow: inset 0 0 0 2px rgba(255, 120, 40, 0.8); }
+  100% { background: rgba(255, 180, 40, 0); box-shadow: inset 0 0 0 0 rgba(255, 180, 40, 0); }
+}
+/* ── Badge de la dernière action (potion / sort / compétence) ─────────── */
+.unit-action-badge {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(12px, 2vw, 18px);
+  z-index: 7;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.9));
+  animation: fx-action-pop 0.9s ease-out;
+}
+@keyframes fx-action-pop {
+  0% { transform: translateX(-50%) scale(0) translateY(0); opacity: 0; }
+  30% { transform: translateX(-50%) scale(1.6) translateY(-4px); opacity: 1; }
+  60% { transform: translateX(-50%) scale(1.2) translateY(-10px); opacity: 1; }
+  100% { transform: translateX(-50%) scale(1) translateY(-18px); opacity: 0; }
+}
+/* Variantes par type d'action (couleur du halo). */
+.unit-action-badge.fx-action-item { color: #45c98a; }
+.unit-action-badge.fx-action-spell { color: #5a8cff; }
+.unit-action-badge.fx-action-skill { color: #ff9f43; }
+.unit-action-badge.fx-action-combo { color: #c78bff; }
+.unit-action-badge.fx-action-attack { color: #d64545; }
+/* ── Animation bouclier (protection déclenchée) ──────────────────────────
+   Gros 🛡️ qui apparaît au centre du protecteur, grossit puis s'estompe. */
+.unit-shield-fx {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(28px, 6vw, 48px);
+  z-index: 8;
+  pointer-events: none;
+  filter: drop-shadow(0 0 8px rgba(90, 140, 255, 0.9)) drop-shadow(0 0 3px rgba(0, 0, 0, 0.9));
+  animation: fx-shield-pop 1.2s ease-out forwards;
+}
+@keyframes fx-shield-pop {
+  0%   { transform: scale(0.2); opacity: 0; }
+  20%  { transform: scale(1.6); opacity: 1; }
+  45%  { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+/* ── Projectile d'attaque à distance / sort (acteur → cible) ──────────── */
+/* Couche pleine (inset 0) : le cœur est positionné en left/top en % de la
+   couche d'unités, animé de la case de l'acteur vers celle de la cible via
+   les variables --from-x/--from-y → --to-x/--to-y. */
+.combat-projectile {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+.combat-projectile-core {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px; /* centré sur le point */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.7));
+  animation: fx-projectile-fly 0.55s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes fx-projectile-fly {
+  0%   { left: var(--from-x); top: var(--from-y); transform: scale(0.6); opacity: 0; }
+  15%  { opacity: 1; }
+  80%  { opacity: 1; }
+  100% { left: var(--to-x); top: var(--to-y); transform: scale(1.4); opacity: 0; }
+}
+
+.combat-legend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.legend-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.swatch-move { background: rgba(69, 201, 138, 0.5); }
+.swatch-target { background: rgba(214, 69, 69, 0.6); }
+.swatch-current { background: var(--accent); }
+
+.combat-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  min-width: 280px;
+  max-width: 420px;
+}
+.combat-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+/* Grille 3x2 de catégories (style Pokémon). */
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.action-cat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 6px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, transform 0.08s;
+}
+.action-cat:hover:not(:disabled) {
+  background: var(--tile-hover);
+  border-color: var(--accent-2);
+  transform: translateY(-1px);
+}
+.action-cat:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.action-cat.active {
+  border-color: var(--accent);
+  background: rgba(201, 162, 39, 0.18);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.action-cat.action-flee { border-color: var(--exit); }
+.action-cat.action-flee:hover:not(:disabled) { border-color: var(--exit); }
+.action-cat.action-summon { border-color: #a855f7; color: #d8b4fe; }
+.action-cat.action-summon:hover:not(:disabled) { border-color: #a855f7; background: rgba(168, 85, 247, 0.15); }
+
+/* Sous-menu : liste de la catégorie sélectionnée. */
+.submenu {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.submenu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(201, 162, 39, 0.1);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.submenu-close {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.submenu-close:hover { color: var(--text); }
+.submenu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.submenu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.submenu-item:hover:not(:disabled) {
+  background: var(--tile-hover);
+  border-color: var(--accent-2);
+}
+.submenu-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.submenu-item.active {
+  border-color: var(--accent);
+  background: rgba(201, 162, 39, 0.15);
+}
+.action-cost { color: var(--text-dim); font-size: 11px; }
+/* Coûts MP / PV d'une compétence : mis en évidence (couleur + gras) pour
+   ne pas tromper l'utilisateur (ex. "Pas de l'ombre" = 0 AP mais 1 MP). */
+.action-cost-mp { color: var(--mp); font-weight: 700; }
+.action-cost-hp { color: var(--hp); font-weight: 700; }
+.action-range { color: var(--text-dim); font-size: 11px; opacity: 0.85; }
+
+/* Fin de tour (en dessous du menu). */
+.action-endturn {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.action-endturn:hover {
+  background: var(--tile-hover);
+  border-color: var(--accent-2);
+}
+
+/* Phase de placement (panneau latéral). */
+.placement-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.placement-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+.placement-confirm {
+  border-color: var(--building-quest, #45c98a);
+  color: var(--building-quest, #45c98a);
+}
+.placement-confirm:hover {
+  border-color: var(--building-quest, #45c98a);
+  background: rgba(69, 201, 138, 0.12);
+}
+.combat-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--accent);
+  font-style: italic;
+}
+.combat-over-msg, .combat-waiting {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+.combat-log {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+}
+.combat-log h4 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.combat-log-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  max-height: 320px;
+  font-size: 12px;
+}
+.log-entry {
+  margin: 0;
+  color: var(--text-dim);
+  border-left: 2px solid var(--border);
+  padding-left: 8px;
+  line-height: 1.4;
+}
+/* Logs de butin/XP (phase de validation de fin de combat) : surbrillance. */
+.log-entry-loot {
+  color: var(--text);
+  border-left-color: var(--accent-2);
+  background: rgba(124, 92, 255, 0.08);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+/* Écran de relecture de fin de combat (validation manuelle). */
+.combat-end-review {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.combat-end-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+.combat-end-confirm {
+  border-color: var(--building-quest, #45c98a);
+  color: var(--building-quest, #45c98a);
+}
+.combat-end-confirm:hover {
+  border-color: var(--building-quest, #45c98a);
+  background: rgba(69, 201, 138, 0.12);
+}
+
+/* Réglages (cases à cocher) dans le menu utilisateur. */
+.user-menu-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.user-menu-setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+.user-menu-setting input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Animation de transition à l'entrée en combat (bandes noires, façon
+   rencontre Pokémon) : 8 bandes horizontales. Deux phases pilotées par
+   App.tsx : `bar-close` (fermeture sur l'écran d'exploration) puis
+   `bar-open` (ouverture sur l'écran de combat). Overlay plein écran,
+   non cliquable. */
+.combat-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.combat-transition-bar {
+  flex: 1;
+  background: #000;
+}
+/* Fermeture : scaleY 0 → 1 (obscurcit l'écran d'exploration). */
+.combat-transition-bar.bar-close {
+  transform: scaleY(0);
+  animation: combat-bar-close 0.55s ease-in forwards;
+}
+/* Ouverture : scaleY 1 → 0 (révèle l'écran de combat). */
+.combat-transition-bar.bar-open {
+  transform: scaleY(1);
+  animation: combat-bar-open 0.55s ease-out forwards;
+}
+@keyframes combat-bar-close {
+  to { transform: scaleY(1); }
+}
+@keyframes combat-bar-open {
+  to { transform: scaleY(0); }
+}
+
+/* Erreur + soumission */
+.creation-error {
+  color: var(--hp);
+  background: rgba(214, 69, 69, 0.12);
+  border: 1px solid var(--hp);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+.creation-submit {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  margin: 0 auto;
+  padding: 14px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1a1426;
+  background: var(--accent);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+.creation-submit:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.creation-submit:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+

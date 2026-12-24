@@ -1,0 +1,415 @@
+/* ── Lobby de parties (multi-joueurs) ───────────────────────────────────── */
+.lobby {
+  max-width: 720px;
+  margin: 24px auto;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  /* Le lobby peut déborder (liste de parties longue) → scroll interne. */
+  overflow-y: auto;
+}
+.lobby-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lobby-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.lobby-status {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.lobby-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lobby-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 0;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+.lobby-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent-2, #4ade80);
+  border-radius: 50%;
+  animation: lobby-spin 0.8s linear infinite;
+}
+@keyframes lobby-spin {
+  to { transform: rotate(360deg); }
+}
+.lobby-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.lobby-input {
+  flex: 1 1 220px;
+  min-width: 180px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-2, #1a1622);
+  color: var(--text);
+  font-size: 13px;
+}
+.lobby-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.lobby-select {
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-2, #1a1622);
+  color: var(--text);
+  font-size: 12px;
+}
+.lobby-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-2, #1a1622);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.lobby-btn:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+.lobby-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.lobby-btn.primary {
+  background: var(--accent, #7c5cff);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+.lobby-btn.ghost {
+  background: transparent;
+}
+.lobby-btn.danger {
+  background: transparent;
+  border-color: rgba(220, 60, 60, 0.5);
+  color: #ff6b6b;
+}
+.lobby-btn.danger:hover:not(:disabled) {
+  background: rgba(220, 60, 60, 0.15);
+  filter: none;
+}
+.lobby-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lobby-empty {
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 13px;
+  padding: 24px 0;
+}
+.lobby-room {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.lobby-room-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.lobby-room-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+.lobby-room-meta {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.lobby-room-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+/* Badge de partie courante dans le header (nom + icônes disquette/poubelle). */
+.room-badge {
+  color: var(--accent, #7c5cff);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.room-icon {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 13px;
+  cursor: pointer;
+  line-height: 1;
+}
+.room-icon:hover:not(:disabled) { border-color: var(--accent); }
+.room-icon:disabled { opacity: 0.4; cursor: default; }
+
+/* Menu déroulant du bandeau (bouton pseudo → Changer de partie / Déconnexion). */
+.user-menu {
+  position: relative;
+}
+.user-menu-toggle {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  padding: 4px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.user-menu-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.user-menu-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 180px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  overflow: hidden;
+}
+.user-menu-item {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  text-align: left;
+  padding: 9px 14px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.user-menu-item:hover { background: rgba(124, 92, 255, 0.12); }
+
+/* ── Écran de création de personnage (multi-joueurs) ─────────────────────── */
+.creation {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+  overflow-y: auto;
+  height: 100%;
+}
+.creation-head h2 {
+  margin: 0 0 4px;
+  font-size: 1.6rem;
+  color: var(--accent);
+}
+.creation-sub {
+  color: var(--text-dim);
+  margin: 0 0 16px;
+  font-size: 0.95rem;
+}
+.creation-section {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+.creation-section h3 {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Choix de la classe */
+.creation-jobs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.creation-job {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  background: var(--bg-panel-2);
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.creation-job:hover {
+  transform: translateY(-2px);
+}
+.creation-job.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.25);
+}
+.creation-job-token {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+}
+.creation-job-name {
+  font-weight: 600;
+}
+.creation-job-desc {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.3;
+}
+
+/* Nom */
+.creation-input {
+  width: 100%;
+  max-width: 320px;
+  padding: 10px 12px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 1rem;
+}
+.creation-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* Statistiques */
+.creation-budget {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-panel-2);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+.creation-budget.ok {
+  color: #45c98a;
+  border-color: #45c98a;
+}
+.creation-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.creation-stat {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.creation-stat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.creation-stat-name {
+  font-weight: 600;
+}
+.creation-stat-short {
+  display: inline-block;
+  width: 20px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.creation-stat-value {
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+.creation-stat-value em {
+  color: #45c98a;
+  font-style: normal;
+}
+.creation-stat-value strong {
+  color: var(--text);
+}
+.creation-stat-desc {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin: 6px 0 8px;
+  line-height: 1.3;
+}
+.creation-stat-controls {
+  display: flex;
+  gap: 8px;
+}
+.creation-stat-btn {
+  width: 32px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.creation-stat-btn:hover:not(:disabled) {
+  background: var(--tile-hover);
+}
+.creation-stat-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Avatar */
+.creation-avatars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.creation-avatar {
+  width: 64px;
+  height: 64px;
+  padding: 4px;
+  background: var(--bg-panel-2);
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.creation-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.creation-avatar.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.25);
+}
+

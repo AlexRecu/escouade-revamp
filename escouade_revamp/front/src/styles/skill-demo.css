@@ -1,0 +1,411 @@
+/* ── Démo animée de compétence (SkillDemo) ────────────────────────────── */
+/* Ligne de compétence cliquable (déplie la démo). La démo prend toute la
+   largeur en dessous du nom/méta (flex-wrap). */
+.char-detail-skill-row {
+  cursor: pointer;
+  border-radius: 9px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  transition: background-color .15s ease;
+}
+.char-detail-skill-row:hover {
+  background: var(--ui-surface-hover);
+}
+.char-detail-skill-row.open {
+  background: rgba(232, 193, 90, .07);
+}
+.char-detail-skill-hint {
+  font-size: 10px;
+  color: var(--text-dim);
+  opacity: .7;
+}
+.skill-demo {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  /* Prend toute la largeur de la ligne (en dessous du nom/méta). */
+  flex: 1 1 100%;
+  align-items: stretch;
+}
+/* Scène : plateau carré 4×4 (à gauche) où les unités se déplacent. */
+.skill-demo-scene {
+  position: relative;
+  flex: 0 0 auto;
+  width: 272px;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(149, 120, 252, .10), transparent 60%),
+    linear-gradient(180deg, #14151f, #0e0f18);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.skill-demo-scene::after {
+  /* Grille 4×4 discrète façon plateau (cases = 25% de la scène). */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+  background-size: 25% 25%;
+  pointer-events: none;
+}
+.skill-demo-unit {
+  position: absolute;
+  width: 52px;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: left .7s ease, top .7s ease;
+  z-index: 2;
+}
+.skill-demo-token {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  object-position: center;
+  /* Tokens carrés (arrondis) pour coller aux écrans de combat. */
+  border-radius: 8px;
+  background: rgba(0,0,0,.35);
+  border: 2px solid var(--border);
+  transition: border-color .3s ease, box-shadow .3s ease, filter .3s ease;
+}
+.skill-demo-unit.hero .skill-demo-token { border-color: var(--accent); }
+.skill-demo-unit.enemy .skill-demo-token { border-color: var(--hp); }
+.skill-demo-unit.active .skill-demo-token {
+  box-shadow: 0 0 0 2px rgba(232, 193, 90, .55), 0 0 14px rgba(232, 193, 90, .4);
+}
+.skill-demo-unit.dead .skill-demo-token { filter: grayscale(1) brightness(.5); opacity: .6; }
+.skill-demo-name {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--text-dim);
+  max-width: 60px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.skill-demo-hpbar {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(0,0,0,.5);
+  overflow: hidden;
+}
+.skill-demo-hpfill { height: 100%; border-radius: 999px; transition: width .5s ease; }
+.skill-demo-hpfill.hp { background: var(--hp); }
+.skill-demo-hpfill.enemy { background: #e8a85a; }
+/* Emoji d'effet superposé (téléportation, attaque, …). */
+.skill-demo-fx {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 20px;
+  z-index: 3;
+  animation: skill-demo-fx-pop 1.4s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(232, 193, 90, .6));
+}
+@keyframes skill-demo-fx-pop {
+  0%, 100% { transform: translateX(-50%) scale(.85); opacity: .8; }
+  50% { transform: translateX(-50%) scale(1.25); opacity: 1; }
+}
+/* Projectile élémentaire (sorts) : icône qui part du héros vers la cible. */
+.skill-demo-projectile {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.skill-demo-projectile > .icon {
+  position: absolute;
+  margin: -11px 0 0 -11px; /* centré sur le point */
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.7));
+  animation: skill-demo-projectile-fly 1.1s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes skill-demo-projectile-fly {
+  0%   { left: var(--from-x); top: var(--from-y); transform: scale(0.6); opacity: 0; }
+  15%  { opacity: 1; }
+  80%  { opacity: 1; }
+  100% { left: var(--to-x); top: var(--to-y); transform: scale(1.4); opacity: 0; }
+}
+/* Journal synchronisé (à droite) : chaque étape, l'étape courante est mise
+   en focus. Prend la largeur restante, pleine hauteur de la scène. */
+.skill-demo-journal {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  background: rgba(0,0,0,.25);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.skill-demo-log {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  padding: 3px 8px;
+  border-left: 2px solid transparent;
+  border-radius: 4px;
+  opacity: .55;
+  transition: opacity .3s ease, background-color .3s ease, border-color .3s ease;
+}
+.skill-demo-log-past { opacity: .4; }
+.skill-demo-log-current {
+  opacity: 1;
+  color: var(--text);
+  background: rgba(232, 193, 90, .1);
+  border-left-color: var(--accent);
+  font-weight: 600;
+}
+/* Mobile : scène + journal en colonne (pas assez de largeur pour le row). */
+@media (max-width: 600px) {
+  .skill-demo { flex-direction: column; }
+  .skill-demo-scene { width: 100%; }
+  .skill-demo-journal { max-height: 140px; }
+}
+/* ── Fiche du Monstronomicon ───────────────────────────────────────────── */
+.mono-view {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.15);
+}
+.mono-view-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+.mono-view-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mono-entry {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.mono-entry-token {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.mono-entry-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mono-entry-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mono-entry-name {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text);
+}
+.mono-entry-meta {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.mono-entry-learned {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.mono-entry-pv-label,
+.mono-entry-attacks > .mono-entry-pv-label {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  margin-bottom: 3px;
+}
+.mono-entry-pv-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.mono-entry-pv-cell {
+  font-size: 11px;
+  text-align: center;
+  padding: 2px 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+}
+.mono-entry-pv-cell em {
+  display: block;
+  font-size: 9px;
+  font-style: normal;
+  color: var(--text-dim);
+}
+.mono-entry-attack-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mono-entry-attack {
+  font-size: 11px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+}
+.mono-entry-attack-learned {
+  margin-left: 4px;
+  font-size: 9px;
+  font-style: normal;
+  color: var(--accent);
+  font-weight: 600;
+}
+/* Traits élémentaires (faiblesses / résistances / immunités). */
+.mono-entry-elements {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+.mono-entry-element {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.mono-entry-element > .mono-entry-pv-label {
+  display: inline;
+  margin-bottom: 0;
+  min-width: 62px;
+}
+.mono-entry-element-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mono-entry-element-item {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.mono-entry-element-weak .mono-entry-element-item {
+  border-color: var(--hp);
+  color: #f0a3a3;
+}
+.mono-entry-element-resist .mono-entry-element-item {
+  border-color: var(--mp);
+  color: #a3c4f0;
+}
+.mono-entry-element-immune .mono-entry-element-item {
+  border-color: var(--accent);
+  color: #e8d59a;
+}
+/* Badge de niveau du Monstronomicon (dans le sac). */
+.char-detail-mono-level {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+/* Ligne de sort (nom + méta + bouton Lancer pour les sorts de soin). */
+.char-detail-spell-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.char-detail-spell-row .char-detail-item-name {
+  flex-shrink: 0;
+}
+.char-detail-spell-row .char-detail-item-meta {
+  flex: 1;
+}
+/* Ciblage d'un sort de soin : liste des alliés à soigner/ranimer. */
+.char-detail-heal-targets {
+  margin-top: 10px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.char-detail-heal-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.char-detail-heal-title b {
+  color: var(--accent);
+}
+.char-detail-heal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.char-detail-heal-target {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+.char-detail-heal-target:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.char-detail-heal-target:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.char-detail-heal-hp {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.char-detail-heal-cancel {
+  margin-top: 8px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.char-detail-heal-cancel:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+

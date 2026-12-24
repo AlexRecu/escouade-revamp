@@ -1,0 +1,127 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   THÈMES DE BIOME — surcharge des variables --biome-* par data-biome
+   Extensible : ajouter un biome = ajouter un bloc data-biome.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* Forêt : feuillage dense, sentier terreux, lueur verte. */
+.dungeon-view[data-biome='forest'] {
+  --biome-wall: #0c1a10;
+  --biome-walk: #24402a;
+  --biome-unvisited: #16281b;
+  --biome-unvisited-edge: #1f3a26;
+  --biome-grid-bg: #0e1c12;
+  --biome-grid-border: #2c4a34;
+  --biome-grid-shadow: 0 12px 36px rgba(0, 20, 8, .5);
+  --biome-accent: #6fce8a;
+  --biome-party: #8fe0a4;
+  --biome-party-glow: rgba(111, 206, 138, .7);
+}
+
+/* Caverne : roche profonde bleutée, gravats, cristaux. */
+.dungeon-view[data-biome='cave'] {
+  --biome-wall: #0a0e1a;
+  --biome-walk: #2a3148;
+  --biome-unvisited: #171d2e;
+  --biome-unvisited-edge: #232c44;
+  --biome-grid-bg: #0c1120;
+  --biome-grid-border: #33405e;
+  --biome-grid-shadow: 0 12px 36px rgba(2, 6, 20, .55);
+  --biome-accent: #7fa8ff;
+  --biome-party: #9cc0ff;
+  --biome-party-glow: rgba(127, 168, 255, .7);
+}
+
+/* Tour : pierre sombre, dallage, lueur froide. */
+.dungeon-view[data-biome='tower'] {
+  --biome-wall: #101018;
+  --biome-walk: #33334a;
+  --biome-unvisited: #1c1c2a;
+  --biome-unvisited-edge: #2a2a3e;
+  --biome-grid-bg: #12121c;
+  --biome-grid-border: #3a3a52;
+  --biome-grid-shadow: 0 12px 36px rgba(0, 0, 12, .5);
+  --biome-accent: #b9a7ff;
+  --biome-party: #cdbcff;
+  --biome-party-glow: rgba(185, 167, 255, .7);
+}
+
+/* Château : pavés sombres, dallage mis en lumière, or. */
+.dungeon-view[data-biome='castle'] {
+  --biome-wall: #141018;
+  --biome-walk: #3a3040;
+  --biome-unvisited: #221c28;
+  --biome-unvisited-edge: #322a3a;
+  --biome-grid-bg: #16121c;
+  --biome-grid-border: #4a3f52;
+  --biome-grid-shadow: 0 12px 36px rgba(10, 4, 16, .5);
+  --biome-accent: #e8c15a;
+  --biome-party: #f2d17b;
+  --biome-party-glow: rgba(232, 193, 90, .7);
+}
+
+/* Canyon / terres sèches : sable brûlé, dunes, lueur ambrée. */
+.dungeon-view[data-biome='canyon'] {
+  --biome-wall: #1a120a;
+  --biome-walk: #4a3a24;
+  --biome-unvisited: #2a2014;
+  --biome-unvisited-edge: #3a2e1e;
+  --biome-grid-bg: #1c140c;
+  --biome-grid-border: #5a4630;
+  --biome-grid-shadow: 0 12px 36px rgba(20, 10, 2, .5);
+  --biome-accent: #e8a85a;
+  --biome-party: #f2c07b;
+  --biome-party-glow: rgba(232, 168, 90, .7);
+}
+
+/* Neige / glace : bleu nuit, neige brillante, lueur glacée. */
+.dungeon-view[data-biome='frozen'] {
+  --biome-wall: #0a1420;
+  --biome-walk: #2e4a62;
+  --biome-unvisited: #182838;
+  --biome-unvisited-edge: #24384c;
+  --biome-grid-bg: #0c1826;
+  --biome-grid-border: #3a5a78;
+  --biome-grid-shadow: 0 12px 36px rgba(2, 10, 24, .55);
+  --biome-accent: #8fd8ff;
+  --biome-party: #b8e8ff;
+  --biome-party-glow: rgba(143, 216, 255, .7);
+}
+
+/* Lac : eau profonde, reflets, lueur aquatique. */
+.dungeon-view[data-biome='lake'] {
+  --biome-wall: #08141c;
+  --biome-walk: #1c3a4a;
+  --biome-unvisited: #102834;
+  --biome-unvisited-edge: #1a3848;
+  --biome-grid-bg: #0a1a24;
+  --biome-grid-border: #2a5a72;
+  --biome-grid-shadow: 0 12px 36px rgba(2, 12, 20, .55);
+  --biome-accent: #5ac8e8;
+  --biome-party: #8fe0f2;
+  --biome-party-glow: rgba(90, 200, 232, .7);
+}
+
+.shop-chip:hover {
+  filter: brightness(1.25);
+}
+.shop-desc {
+  margin: 5px 0 0;
+  font-size: 11px;
+  color: var(--text-dim);
+  font-style: italic;
+  line-height: 1.45;
+}
+/* « Atq X » : l'attaque de l'arme, sur la même ligne que le nom. */
+.shop-atq {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+/* « En stock : N » : sur la même ligne, à droite. */
+.shop-stock {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+

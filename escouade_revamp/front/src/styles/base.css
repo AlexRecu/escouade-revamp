@@ -1,0 +1,109 @@
+:root {
+  --bg: #0d0b14;
+  --bg-panel: #17131f;
+  --bg-panel-2: #1f1a2b;
+  --border: #2e2740;
+  --text: #e8e3f0;
+  --text-dim: #9a90ad;
+  --accent: #c9a227;
+  --accent-2: #7c5cff;
+  --hp: #d64545;
+  --mp: #3f7fd6;
+  --tile-walk: #2a2438;
+  --tile-block: #0a0810;
+  --tile-hover: #3a3150;
+  --building-shop: #c9a227;
+  --building-inn: #d67f3f;
+  --building-church: #7c5cff;
+  --building-quest: #45c98a;
+  --building-caravan: #b08968;
+  --building-resident: #d65c8a;
+  --fence: #4a3b2a;
+  --exit: #45c9c9;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  /* dvh = hauteur de la **vue** (exclut la barre d'URL du navigateur mobile).
+     Sans ça, `100%` inclut la barre d'URL → le bas de l'écran est coupé et
+     l'app force le scroll sur téléphone. */
+  height: 100dvh;
+}
+
+body {
+  background: radial-gradient(circle at 50% 0%, #1a1426 0%, var(--bg) 60%);
+  color: var(--text);
+  overflow: hidden;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg-panel-2);
+  color: var(--text);
+  padding: 8px 14px;
+  border-radius: 6px;
+  transition: background 0.15s, border-color 0.15s;
+  /* Centre le contenu (icône seule ou icône + texte) — corrige les icônes
+     décalées (✕, +/−, etc.). */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+button:hover {
+  background: #2a2338;
+  border-color: var(--accent-2);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 18px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+.app-header-logo {
+  display: none; /* masqué sur desktop, visible en mobile (voir media query) */
+}
+.app-header h1 {
+  font-size: 18px;
+  margin: 0;
+  letter-spacing: 1px;
+  color: var(--accent);
+}
+.app-header .subtitle {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.app-header .spacer {
+  flex: 1;
+}
+
+.app-main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+

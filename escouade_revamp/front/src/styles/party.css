@@ -1,0 +1,504 @@
+/* ── Indicateur de connexion ──────────────────────────────────────────── */
+.conn { font-size: 12px; color: var(--text-dim); margin: 4px 0 10px; }
+.conn[data-on='true'] { color: #6bd66b; }
+
+/* ── Équipe ───────────────────────────────────────────────────────────── */
+.party-list { list-style: none; margin: 0; padding: 0; }
+.party-list li {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+.party-list li.dead { opacity: 0.5; }
+.party-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+/* Token de classe (image) à gauche du nom du membre. */
+.party-token {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  /* contain : on voit tout le personnage (tête + pieds), pas un recadrage. */
+  object-fit: contain;
+  object-position: center;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  background: var(--bg);
+}
+/* Token vaincu (sprite sheet) : le fond du sprite remplace le fond de base.
+   Le sprite est un rectangle très large (ratio ~3.75) → le token vaincu est
+   un rectangle (pas un carré) pour ne pas écraser le personnage au sol. */
+.party-token-defeated {
+  width: 90px;
+  height: 24px;
+  border-radius: 4px;
+  background-color: transparent;
+  background-position: center;
+}
+/* Token grisé (mort, sans sprite vaincu dédié). */
+.party-token-dead {
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.85;
+}
+.party-job { color: var(--text-dim); font-size: 11px; margin-left: auto; }
+.party-gold { font-size: 12px; margin-top: 4px; color: var(--accent); }
+/* Ligne PV/MP : libellé + barre fine + valeur (ex. 19/22). */
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0;
+}
+.bar-label {
+  font-size: 10px;
+  color: var(--text-dim);
+  width: 18px;
+  flex-shrink: 0;
+}
+.bar { flex: 1; height: 5px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.bar-value {
+  font-size: 10px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.bar-hp { height: 100%; background: var(--hp, #e0524d); }
+.bar-mp { height: 100%; background: var(--mp, #4d7de0); }
+
+/* ── Boutique / listes ────────────────────────────────────────────────── */
+/* Hauteur généreuse : la boutique prend plus de place dans le panneau latéral. */
+.panel-scroll { max-height: 560px; overflow-y: auto; }
+.shop-list, .quest-list { list-style: none; margin: 0 0 10px; padding: 0; }
+.shop-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.shop-name { flex: 1; display: flex; flex-direction: column; }
+/* Sous-titre d'arme (ex. « Attaque 2 · Force ») sous le nom. */
+.shop-sub {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 1px;
+}
+.shop-price { color: var(--accent); font-size: 12px; white-space: nowrap; }
+/* Compteur de doublons dans le sac (×2, ×3…). */
+.bag-count {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: 4px;
+}
+.shop-list button { padding: 3px 10px; font-size: 12px; }
+.shop-list button:disabled { opacity: 0.4; cursor: default; }
+
+/* ── Quêtes ───────────────────────────────────────────────────────────── */
+.quest-list li {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+.quest-head { display: flex; justify-content: space-between; align-items: center; }
+.quest-name { font-weight: 600; font-size: 13px; }
+.quest-giver { font-size: 12px; color: var(--text-dim); font-style: italic; margin: 4px 0; }
+.quest-reward { font-size: 12px; color: var(--accent); }
+.hunt-targets { font-style: italic; color: var(--text-dim, var(--text)); }
+.quest-steps { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; }
+.quest-steps li { color: var(--text-dim); }
+.quest-steps li.done { color: #6bd66b; text-decoration: line-through; }
+/* Barre de progression d'une quête de chasse. */
+.hunt-progress {
+  height: 8px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 6px 0 4px;
+}
+.hunt-progress-bar {
+  height: 100%;
+  background: var(--building-quest);
+  transition: width 0.3s ease;
+}
+
+/* ── Layout responsive : colonne latérale équipe + contenu ─────────────── */
+.app-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.party-sidebar {
+  width: 300px;
+  flex-shrink: 0;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  padding: 14px;
+  overflow-y: auto;
+}
+/* Ligne compacte : niveau du monde (gauche) + or du groupe (droite). */
+.party-level-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin: 0 0 12px;
+}
+.party-gold-inline {
+  font-size: 13px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.party-gold-inline b {
+  color: var(--accent);
+  font-size: 15px;
+}
+.party-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.party-sidebar-head h3 {
+  margin: 0;
+  color: var(--accent);
+  font-size: 15px;
+}
+.party-level {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.party-level b { color: var(--accent); }
+/* Personnage du joueur connecté : mis en avant (bordure accent). */
+.party-list li.mine {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.party-weapons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+/* Stat compacte d'une arme équipée (sidebar). */
+.party-weapon-stat {
+  color: var(--accent);
+  font-weight: 600;
+}
+/* Portée d'une arme équipée (sidebar). */
+.party-weapon-range {
+  color: #f5c518;
+  cursor: help;
+}
+@media (max-width: 900px) {
+  .app-body { flex-direction: column; }
+  /* **Bande équipe compacte** : une fine barre horizontale en haut (tokens +
+     barres PV/MP), défilable horizontalement. Toujours visible, sans scroll
+     vertical. Remplace la colonne latérale de 300px. */
+  .party-sidebar {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 4px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    overflow: hidden;
+  }
+  /* En-tête « Équipe / En ligne » masqué : redondant, libère de la hauteur
+     pour que le plateau de combat tienne sur une page. */
+  .party-sidebar-head { display: none; }
+  .party-level-row { margin: 0; padding: 2px 8px; font-size: 11px; }
+  .party-gold-inline { font-size: 11px; }
+  .party-gold-inline b { font-size: 12px; }
+  .party-list {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 0;
+    scrollbar-width: thin;
+  }
+  .party-list li {
+    flex: 0 0 auto;
+    width: 132px;
+    margin-bottom: 0;
+    padding: 4px 6px;
+  }
+  .party-head { margin-bottom: 2px; font-size: 11px; gap: 5px; }
+  .party-head > span:nth-child(2) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .party-token { width: 26px; height: 26px; border-radius: 5px; }
+  .party-token-defeated { width: 52px; height: 14px; }
+  .party-job { display: none; } /* trop dense pour la bande ; le détail l'affiche */
+  .bar-row { margin: 1px 0; }
+  .bar { height: 4px; }
+  .bar-label { width: 14px; font-size: 9px; }
+  .bar-value { font-size: 9px; }
+  .party-weapons { display: none; }
+}
+
+/* ── Mappemonde : carte + panneau de sélection ─────────────────────────── */
+.worldtree-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  gap: 12px;
+}
+.worldtree-map {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.worldtree-panel {
+  width: 320px;
+  flex-shrink: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  overflow-y: auto;
+}
+@media (max-width: 820px) {
+  .worldtree-body { flex-direction: column; }
+  .worldtree-panel { width: 100%; }
+}
+.node-panel-title {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 16px;
+}
+.node-panel-desc {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  margin: 0 0 12px;
+}
+.node-panel-meta {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin: 0 0 10px;
+}
+.node-panel-meta b { color: var(--accent); }
+.done-tag { color: #6bd66b; }
+.node-panel-sub {
+  margin: 10px 0 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.node-panel-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.node-panel-services .svc {
+  font-size: 12px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+.node-panel-btn {
+  width: 100%;
+  padding: 9px;
+  background: var(--accent);
+  color: #1a1530;
+  border: none;
+  border-radius: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.node-panel-btn:disabled { opacity: 0.5; cursor: default; }
+/* Message « verrouillé » dans les panneaux ville / zone. */
+.node-panel-locked {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #e0a94a;
+  background: rgba(224, 169, 74, 0.1);
+  border: 1px solid rgba(224, 169, 74, 0.3);
+  border-radius: 6px;
+}
+/* Nœud verrouillé de la mappemonde (cadenas + opacité gérés en inline). */
+.node-lock {
+  font-size: 12px;
+  user-select: none;
+}
+/* Nœud de zone terminée de la mappemonde (badge ✓). */
+.node-done {
+  font-size: 13px;
+  font-weight: 700;
+  fill: #4ade80;
+  user-select: none;
+}
+/* Panneau caravane (case dédiée dans la ville). */
+.caravan-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 9px 12px;
+  background: rgba(176, 137, 104, 0.15);
+  color: var(--text);
+  border: 1px solid rgba(176, 137, 104, 0.5);
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.caravan-btn:hover:not(:disabled) {
+  background: rgba(176, 137, 104, 0.3);
+}
+.caravan-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.caravan-cost {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.monster-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.monster-list .monster {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+/* Token du monstre (image) à gauche du nom. */
+.monster-token {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.monster-list .monster.unknown {
+  color: var(--text-dim);
+  font-style: italic;
+  border-style: dashed;
+}
+
+/* ── Boutique : armes + équipement ─────────────────────────────────────── */
+.shop-stat {
+  color: var(--accent-2);
+  font-style: normal;
+  font-size: 11px;
+  margin-left: 4px;
+}
+.shop-equip {
+  flex-wrap: wrap;
+}
+.shop-equip button {
+  padding: 3px 8px;
+  font-size: 11px;
+}
+/* Onglets Acheter / Vendre de la boutique — **fixes** (sticky) au scroll. */
+.shop-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-panel);
+  padding: 6px 0;
+}
+.shop-tab {
+  flex: 1;
+  padding: 6px 10px;
+  font-size: 13px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+.shop-tab.active {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+  color: #fff;
+}
+/* Objet de la boutique : ligne (nom + prix + achat) + description + stock.
+   Spécificité > `.shop-list li` (0,1,1) pour forcer `display: block` et que
+   la description passe sur sa propre ligne (pas en colonne). */
+.shop-list li.shop-item {
+  display: block;
+}
+.shop-item-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Métadonnées d'arme sous le nom : catégorie + chips statut/élément. */
+.shop-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+.shop-chip {
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  cursor: help;
+  white-space: nowrap;
+}
+.shop-chip-status {
+  color: #e08a8a;
+  border-color: #6b3a3a;
+  background: rgba(214, 69, 69, 0.12);
+}
+.shop-chip-element {
+  color: #8fb8e8;
+  border-color: #3a5a7a;
+  background: rgba(63, 127, 214, 0.12);
+}
+/* Statut positif (boon) : chip verte au lieu de rouge. */
+.shop-chip-boon {
+  color: #9fd89f;
+  border-color: #3a6b3a;
+  background: rgba(76, 175, 80, 0.12);
+}
+

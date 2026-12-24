@@ -1,0 +1,94 @@
+/* ---- Personnage ---- */
+/* Personnage = icône « équipe » (plus de gros point jaune). Le halo doré
+   reste pour que l'équipe se détache du sol. */
+.character {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(201, 162, 39, 0.7);
+  z-index: 5;
+  transition: left 0.18s linear, top 0.18s linear;
+  pointer-events: none;
+}
+.character .icon {
+  image-rendering: pixelated;
+}
+
+/* ---- Panneau latéral ---- */
+.panel-section {
+  margin-bottom: 18px;
+}
+.panel-section h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+/* Titre de bâtiment + pot commun d'or affiché à côté du nom. */
+.building-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.building-gold {
+  font-size: 12px;
+  color: var(--accent);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.bar {
+  height: 8px;
+  background: var(--bg-panel-2);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.bar > div {
+  height: 100%;
+}
+.bar.hp > div { background: var(--hp); }
+.bar.mp > div { background: var(--mp); }
+
+.log {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  height: 160px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.log .entry {
+  color: var(--text-dim);
+}
+.log .entry:last-child {
+  color: var(--text);
+}
+
+.shop-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.shop-item button {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+

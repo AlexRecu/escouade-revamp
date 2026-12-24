@@ -1,0 +1,435 @@
+/* ── Écran de choix de stat (montée de niveau après combat) ─────────────── */
+.stat-choice-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 16px;
+}
+.stat-choice-modal {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 22px;
+  max-width: 560px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.stat-choice-modal h3 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  color: var(--accent);
+}
+.stat-choice-intro {
+  margin: 0 0 16px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.stat-choice-block {
+  margin-bottom: 18px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.stat-choice-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.stat-choice-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.stat-choice-level {
+  font-size: 12px;
+  color: var(--accent-2);
+}
+.stat-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+/* Compteur de points à répartir (au-dessus de la grille). */
+.stat-choice-points {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.stat-choice-points-label {
+  color: var(--text-dim);
+}
+.stat-choice-points-count {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--accent);
+  min-width: 20px;
+  text-align: center;
+}
+.stat-choice-points-count.done {
+  color: var(--success, #4caf50);
+}
+/* Enveloppe bouton de stat + bouton « − » (retirer un point). */
+.stat-choice-btn-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+.stat-choice-minus {
+  align-self: center;
+  width: 22px;
+  height: 18px;
+  line-height: 1;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.stat-choice-minus:hover {
+  background: var(--tile-hover);
+  border-color: var(--accent-2);
+  color: var(--text);
+}
+.stat-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, transform 0.08s;
+}
+.stat-choice-btn:hover {
+  background: var(--tile-hover);
+  border-color: var(--accent-2);
+  transform: translateY(-1px);
+}
+.stat-choice-btn.active {
+  border-color: var(--accent);
+  background: rgba(201, 162, 39, 0.18);
+}
+.stat-choice-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+  transform: none;
+}
+.stat-choice-short {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.stat-choice-label {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+/* Valeur courante de la stat (affichée sous le libellé). */
+.stat-choice-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  margin-top: 2px;
+}
+/* Aperçu de l'impact (stat +1) — en vert. */
+.stat-choice-value-preview {
+  color: var(--building-quest);
+}
+.stat-choice-value-preview em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+}
+/* Ligne PV / MP courants (au-dessus de la grille). */
+.stat-choice-vitals {
+  display: flex;
+  gap: 16px;
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+.stat-choice-vital {
+  white-space: nowrap;
+}
+/* Impact PV/MP prévisualisé — en vert. */
+.stat-choice-impact {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--building-quest);
+}
+/* Nouvelles capacités débloquées par la montée (compétences / sorts). */
+.stat-choice-learned {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  background: rgba(201, 162, 39, 0.12);
+  border: 1px solid rgba(201, 162, 39, 0.4);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.stat-choice-learned-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.stat-choice-learned-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stat-choice-learned-item {
+  padding: 2px 8px;
+  background: var(--bg-panel-2, rgba(255, 255, 255, 0.06));
+  border-radius: 6px;
+  font-weight: 600;
+}
+.stat-choice-learned-item.spell {
+  color: var(--accent-2, #7c5cff);
+}
+.stat-choice-evolution {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  background: rgba(124, 92, 255, 0.12);
+  border: 1px solid rgba(124, 92, 255, 0.4);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.stat-choice-evolution-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--accent-2, #7c5cff);
+}
+.stat-choice-evolution-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stat-choice-evolution-btn {
+  padding: 3px 10px;
+  background: var(--bg-panel-2, rgba(255, 255, 255, 0.06));
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  color: inherit;
+  cursor: pointer;
+  transition: filter 0.12s, border-color 0.12s;
+}
+.stat-choice-evolution-btn:hover {
+  filter: brightness(1.15);
+}
+.stat-choice-evolution-btn.active {
+  border-color: var(--accent-2, #7c5cff);
+  background: rgba(124, 92, 255, 0.25);
+}
+/* ── Fenêtre d'évolution : collapses ─────────────────────────────────────── */
+.stat-choice-evolution-collapses {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.evo-collapse {
+  border: 1px solid rgba(124, 92, 255, 0.35);
+  border-radius: 8px;
+  background: rgba(124, 92, 255, 0.08);
+  overflow: hidden;
+  transition: border-color 0.12s, background 0.12s;
+}
+.evo-collapse.selected {
+  border-color: var(--accent-2, #7c5cff);
+  background: rgba(124, 92, 255, 0.18);
+  box-shadow: 0 0 0 1px var(--accent-2, #7c5cff);
+}
+.evo-collapse-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.evo-collapse-header:hover {
+  background: rgba(124, 92, 255, 0.1);
+}
+.evo-collapse-img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+.evo-collapse-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.evo-collapse-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--accent-2, #7c5cff);
+}
+.evo-collapse-desc {
+  font-size: 12px;
+  line-height: 1.3;
+  opacity: 0.85;
+}
+.evo-collapse-chevron {
+  font-size: 16px;
+  opacity: 0.7;
+  transition: transform 0.15s;
+  flex-shrink: 0;
+}
+.evo-collapse-chevron.open {
+  transform: rotate(180deg);
+}
+.evo-collapse-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 12px 12px;
+  border-top: 1px solid rgba(124, 92, 255, 0.2);
+}
+.evo-collapse-passive {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+}
+.evo-collapse-passive-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent-2, #7c5cff);
+}
+.evo-collapse-bonuses,
+.evo-collapse-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.evo-collapse-bonuses-label,
+.evo-collapse-skills-label {
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+.evo-collapse-bonus-list,
+.evo-collapse-skill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.evo-bonus {
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.06);
+}
+.evo-bonus.plus {
+  color: #6ee7a0;
+  background: rgba(110, 231, 160, 0.12);
+}
+.evo-bonus.minus {
+  color: #ff8a8a;
+  background: rgba(255, 138, 138, 0.12);
+}
+.evo-skill {
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.evo-skill em {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 10px;
+  color: var(--accent-2, #7c5cff);
+  margin-right: 3px;
+}
+.evo-skill.spell {
+  background: rgba(80, 160, 255, 0.12);
+}
+.evo-collapse-confirm {
+  align-self: flex-start;
+  padding: 7px 14px;
+  background: var(--accent-2, #7c5cff);
+  color: #1a1a1a;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.12s;
+}
+.evo-collapse-confirm:hover {
+  filter: brightness(1.12);
+}
+.stat-choice-submit {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin-top: 6px;
+  background: var(--accent);
+  color: #1a1a1a;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.12s;
+}
+.stat-choice-submit:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.stat-choice-submit:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+

@@ -1,0 +1,565 @@
+/* ── Panneau de détail d'un personnage ──────────────────────────────────── */
+.party-list li.clickable {
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.party-list li.clickable:hover {
+  background: var(--tile-hover);
+}
+.char-detail-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(3px);
+  display: flex;
+  /* Ancré en haut : le modal grandit vers le BAS au changement d'onglet,
+     le header + onglets restent donc à une position fixe (pas de rebond). */
+  align-items: flex-start;
+  justify-content: center;
+  z-index: 100;
+  padding: 16px;
+}
+.char-detail-modal {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  max-width: 520px;
+  width: 100%;
+  max-height: 90vh;
+  /* Flex column : header + onglets fixes, seul le corps scrolle (le modal
+     ne s'agrandit plus au changement d'onglet). */
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.char-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-shrink: 0;
+}
+.char-detail-token {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  /* contain : tout le personnage visible (tête + pieds) dans le cercle. */
+  object-fit: contain;
+  object-position: center;
+  border: 2px solid var(--accent);
+  flex-shrink: 0;
+}
+/* Token vaincu (sprite sheet) : le fond du sprite remplace le fond de base.
+   Le sprite est un rectangle très large (ratio ~3.75) → le token vaincu est
+   un rectangle (pas un cercle) pour ne pas écraser le personnage au sol. */
+.char-detail-token-defeated {
+  width: 150px;
+  height: 40px;
+  border-radius: 8px;
+  border: 2px solid var(--border);
+  background-color: transparent;
+  background-position: center;
+}
+/* Token grisé (mort, sans sprite vaincu dédié). */
+.char-detail-token-dead {
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.85;
+}
+.char-detail-id {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.char-detail-id h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--text);
+}
+.char-detail-job {
+  font-size: 13px;
+  color: var(--accent-2);
+}
+.char-detail-hpmp {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+/* Barres vitales PV/PM (menu RPG) : label + barre + valeur. */
+.char-detail-vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+.char-detail-vital {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.char-detail-vital-label {
+  font-size: 10px;
+  font-weight: 700;
+  width: 20px;
+  color: var(--text-dim);
+}
+.char-detail-vital-bar {
+  flex: 1;
+  height: 8px;
+  background: rgba(0, 0, 0, .45);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.char-detail-vital-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width .3s ease;
+}
+.char-detail-vital-fill.hp { background: linear-gradient(90deg, #c0392b, var(--hp)); }
+.char-detail-vital-fill.mp { background: linear-gradient(90deg, #2b5fb0, var(--mp)); }
+.char-detail-vital-val {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  min-width: 46px;
+  text-align: right;
+}
+/* Barre d'onglets du menu (console/JRPG) : sous l'en-tête, au-dessus du corps. */
+.char-detail-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 4px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+/* Corps de la fiche : seul élément qui scrolle (header + onglets fixes). */
+.char-detail-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-right: -6px;
+  padding-right: 6px;
+}
+.char-detail-tabs::-webkit-scrollbar { display: none; }
+.char-detail-tab {
+  flex: 1 0 auto;
+  min-height: 38px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.char-detail-tab:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--ui-surface-hover);
+}
+.char-detail-tab.active {
+  color: var(--accent);
+  background: rgba(232, 193, 90, .1);
+  border-color: rgba(232, 193, 90, .4);
+}
+.char-detail-close {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.char-detail-close:hover {
+  background: var(--tile-hover);
+}
+.char-detail-section {
+  margin-bottom: 16px;
+}
+.char-detail-section h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Compteur de slots d'apprentissage (Mage bleu) : appris/dispo. */
+.char-detail-slots {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1px 8px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.char-detail-slots-full {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.4);
+}
+.char-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.char-detail-stat {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: help;
+}
+.char-detail-stat-label {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.char-detail-stat-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent);
+}
+/* Bonus d'Intelligence apporté par un sceptre équipé (Résonance arcanique). */
+.char-detail-stat-bonus {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--building-quest, #45c98a);
+}
+/* Tooltip visible au survol : description de la stat (data-desc). */
+.char-detail-stat::after {
+  content: attr(data-desc);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 10px;
+  background: #0a0810;
+  border: 1px solid var(--accent-2);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.12s, transform 0.12s;
+  z-index: 20;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+.char-detail-stat:hover::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+/* XP (cumulée + progression vers le prochain niveau). */
+.char-detail-xp {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.char-detail-xp-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.char-detail-xp-label {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.char-detail-xp-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f5c518;
+}
+.char-detail-xpbar {
+  width: 100%;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.char-detail-xpfill {
+  height: 100%;
+  background: linear-gradient(90deg, #b8860b, #f5c518);
+  transition: width 0.3s;
+}
+.char-detail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.char-detail-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.char-detail-item-name {
+  font-size: 13px;
+  color: var(--text);
+}
+.char-detail-item-meta {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.char-detail-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-style: italic;
+}
+.char-detail-equip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.char-detail-equip-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.char-detail-equip-label {
+  color: var(--text-dim);
+}
+
+/* ── Armes : emoji de type + libellé + grisé (shop & fiche personnage) ──── */
+.shop-weapon-emoji {
+  margin-right: 4px;
+  font-size: 14px;
+}
+/* Libellé du type d'arme dans le shop (ex. "Épée"), avant la catégorie. */
+.shop-type {
+  font-size: 11px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+/* Stat compacte d'arme (ex. "Force +5", "Force/Dextérité +2/+2"). */
+.shop-stat {
+  font-size: 11px;
+  color: var(--accent);
+  white-space: nowrap;
+  font-weight: 600;
+}
+/* Portée augmentée (lances/arcs) : émoji + valeur. */
+.shop-range {
+  font-size: 11px;
+  color: #f5c518;
+  white-space: nowrap;
+  cursor: help;
+}
+/* Pied de ligne boutique : le stock, en dessous de l'or / acheter. */
+.shop-item-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+/* Ligne d'arme non équipables par la classe : grisée. */
+.shop-item-disabled {
+  opacity: 0.5;
+}
+.shop-item-disabled .shop-name,
+.shop-item-disabled .shop-atq,
+.shop-item-disabled .shop-stat {
+  color: var(--text-dim);
+}
+
+/* Types d'armes équipables (fiche personnage) : chips. */
+.char-detail-equipable {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.char-detail-equipable-chip {
+  font-size: 12px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text);
+}
+
+/* Passifs de classe (fiche perso, onglet Stats). */
+.char-detail-passives {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.char-detail-passive {
+  font-size: 12.5px;
+  line-height: 1.4;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-2, #9578fc);
+  border-radius: 6px;
+  color: var(--text);
+}
+
+/* Subtilités des types d'armes (fiche perso, onglet Équipement). */
+.char-detail-traits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.char-detail-trait {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent, #e8c15a);
+  border-radius: 6px;
+}
+.char-detail-trait-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.char-detail-trait-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+
+/* Arme équipée (fiche) : nom + attaque + statut sur la même ligne. */
+.char-detail-weapon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.char-detail-atq {
+  font-size: 11px;
+  color: var(--accent);
+  white-space: nowrap;
+  font-weight: 600;
+}
+/* Portée d'une arme (fiche) : émoji + valeur. */
+.char-detail-range {
+  font-size: 11px;
+  color: #f5c518;
+  white-space: nowrap;
+  cursor: help;
+}
+.char-detail-status {
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 9px;
+  border: 1px solid #6b3a3a;
+  color: #e08a8a;
+  background: rgba(214, 69, 69, 0.12);
+  white-space: nowrap;
+}
+
+/* Onglets du sac (fiche personnage) : Consommables / Armes. */
+.char-detail-bag-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.char-detail-bag-tab {
+  flex: 1;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.char-detail-bag-tab.active {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+  color: #fff;
+}
+/* Ligne d'objet du sac : nom à gauche, actions (boutons) à droite. */
+.char-detail-bag-item {
+  align-items: center;
+}
+.char-detail-bag-actions {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.char-detail-bag-btn {
+  font-size: 11px;
+  padding: 3px 8px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.char-detail-bag-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.char-detail-bag-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+/* Bouton « Oublier » (Mage bleu) : teinte rouge pour le distinguer de « Lancer ». */
+.char-detail-forget-btn {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.4);
+}
+.char-detail-forget-btn:hover:not(:disabled) {
+  border-color: #f87171;
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.08);
+}
+/* Tag « non vendable » des objets spéciaux (pièce marquée, objets de quête). */
+.char-detail-special-tag {
+  font-size: 10px;
+  color: var(--text-dim);
+  font-style: italic;
+  white-space: nowrap;
+}

@@ -1,0 +1,508 @@
+/* ── Exploration de donjon (mode déplacement) ───────────────────────────── */
+.dungeon-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+  padding: 16px 20px;
+  overflow: auto;
+  /* position: relative → le 📜 (position: absolute) s'ancre à la zone visible. */
+  position: relative;
+}
+/* Mobile/tablette : le .log-sheet fermé (translateY 100%) déborde du bas et,
+   avec overflow:auto, créait un ascenseur parasite. Le contenu du donjon est
+   dimensionné pour tenir (grille min(92vw, 52dvh)) → on coupe le débordement. */
+@media (max-width: 900px) {
+  .dungeon-view { overflow: hidden; }
+  .city { overflow: hidden; }
+}
+.dungeon-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dungeon-title {
+  margin: 0;
+  font-size: 20px;
+  color: var(--accent);
+}
+.dungeon-meta {
+  margin: 4px 0 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.dungeon-body {
+  display: flex;
+  gap: 20px;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+.dungeon-grid-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dungeon-grid {
+  display: grid;
+  gap: 2px;
+  width: min(60vh, 460px);
+  aspect-ratio: 1 / 1;
+  padding: 8px;
+  background: var(--biome-grid-bg, var(--bg-panel));
+  border: 1px solid var(--biome-grid-border, var(--border));
+  border-radius: 8px;
+  box-shadow: var(--biome-grid-shadow, var(--ui-shadow));
+}
+.tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  font-size: clamp(8px, 1.6vw, 16px);
+}
+/* Les tuiles du donjon remplissent leur piste de grille (la règle .tile de la
+   ville impose 34px fixes, ce qui ferait déborder la grille 14×14). */
+.dungeon-grid .tile {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+/* Tiles du donjon : pilotées par les **variables de biome** (data-biome sur
+   .dungeon-view). Chaque biome surcharge --biome-wall / --biome-walk /
+   --biome-unvisited / --biome-grid-bg / --biome-accent → la grille change
+   d'ambiance (forêt, caverne, château, neige…) sans toucher au JSX. */
+.tile.wall {
+  background: var(--biome-wall, var(--tile-block));
+}
+.tile.visited {
+  background: var(--biome-walk, var(--tile-walk));
+}
+.tile.unvisited {
+  background: var(--biome-unvisited, #211b2e);
+  box-shadow: inset 0 0 0 1px var(--biome-unvisited-edge, #2a2438);
+}
+.tile.party {
+  background: var(--biome-party, var(--accent-2));
+  box-shadow: 0 0 8px var(--biome-party-glow, rgba(124, 92, 255, 0.7));
+  z-index: 1;
+}
+/* Porte de sang (Phase D) : case bloquée, fond sombre rougeâtre + halo. */
+.tile.blood-door {
+  background: #3a0d12;
+  box-shadow: inset 0 0 0 1px #7a1a24, 0 0 10px rgba(180, 30, 45, 0.55);
+}
+.tile-icon {
+  line-height: 1;
+  pointer-events: none;
+}
+.dungeon-legend {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+/* ── Prototype des tuiles générées (Canvas 2D) ─────────────────────────── */
+.tile-prototype {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  /* Rendu en enfant direct de #root (height:100dvh, body overflow:hidden) :
+     on contraint la hauteur au viewport pour que le scroll interne permette
+     de voir tous les biomes (dont le lac). */
+  height: 100dvh;
+  overflow-y: auto;
+}
+.tile-prototype-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tile-prototype-head h2 { margin: 0; font-size: 20px; }
+.tile-prototype-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  max-width: 720px;
+}
+.tile-prototype-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 18px;
+}
+.tile-prototype-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tile-prototype-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.tile-prototype-map {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  aspect-ratio: 10 / 8;
+  background: #000;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.tile-prototype-tile {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background-size: cover;
+  background-position: center;
+  image-rendering: pixelated;
+}
+
+/* ── Prototype des icônes pixel-art (remplacement des emojis) ─────────── */
+.icon-prototype {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: 100dvh;
+  overflow-y: auto;
+}
+.icon-prototype-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.icon-prototype-header h2 { margin: 0; font-size: 20px; }
+.icon-prototype-header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  max-width: 720px;
+}
+.icon-prototype-back {
+  align-self: flex-start;
+  margin-top: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.icon-prototype-back:hover { border-color: var(--accent, #f6d24a); }
+.icon-prototype-group h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+.icon-prototype-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.icon-prototype-cell {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.icon-prototype-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+}
+.icon-prototype-emoji {
+  font-size: 32px;
+  line-height: 1;
+}
+.icon-prototype-arrow {
+  color: var(--text-dim);
+  font-size: 16px;
+}
+.icon-prototype-icon {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+  background:
+    linear-gradient(45deg, rgba(255,255,255,0.06) 25%, transparent 25%) 0 0 / 12px 12px,
+    linear-gradient(-45deg, rgba(255,255,255,0.06) 25%, transparent 25%) 0 0 / 12px 12px;
+  border-radius: 4px;
+}
+.icon-prototype-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.icon-prototype-key {
+  font-size: 11px;
+  color: var(--text-dim);
+  background: rgba(0,0,0,0.25);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.icon-prototype-todo-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+.icon-prototype-cell-todo {
+  border-style: dashed;
+  border-color: var(--border);
+  opacity: 0.85;
+}
+.icon-prototype-todo-slot {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-dim);
+  border: 2px dashed var(--border);
+  border-radius: 4px;
+}
+.icon-prototype-todo-usage {
+  font-size: 10px;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.4;
+}
+
+/* ── Icône pixel-art réutilisable (composant <Icon/>) ─────────────────── */
+.icon {
+  display: inline-block;
+  vertical-align: middle;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.icon-fallback {
+  display: inline-block;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+.dungeon-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  justify-content: flex-end; /* dpad décalé en bas de la colonne */
+  min-height: 100%;
+  /* Largeur fixe (= largeur des boutons) : le dpad reste centré à la même
+     position qu'un bouton (repos/coffre/bois/rituel/pêche) apparaisse ou non,
+     sinon la colonne change de largeur et le dpad se décale horizontalement. */
+  width: 200px;
+}
+.dungeon-dpad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto; /* pousse le dpad tout en bas */
+}
+.dpad-mid {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.dpad-btn {
+  width: 48px;
+  height: 40px;
+  font-size: 16px;
+  padding: 0;
+}
+.dpad-center {
+  width: 48px;
+  height: 40px;
+}
+.dungeon-rest-btn {
+  width: 200px;
+}
+/* Bouton du rituel de la porte de sang (Phase D) : accent rouge pour le distinguer. */
+.dungeon-blood-ritual-btn {
+  background: #5a141c;
+  border-color: #7a1a24;
+  color: #ffd7db;
+}
+.dungeon-blood-ritual-btn:hover:not(:disabled) {
+  background: #6e1a24;
+}
+/* Barque 🚣‍♂️ (Lac de Qual-Chen) : rotation fluide selon la direction. */
+.boat-icon {
+  display: inline-block;
+}
+/* Bouton Pêcher (Lac de Qual-Chen) : accent bleu « eau » pour le distinguer. */
+.dungeon-fish-btn {
+  background: #123a5a;
+  border-color: #1a4d75;
+  color: #cfe8ff;
+}
+.dungeon-fish-btn:hover:not(:disabled) {
+  background: #174a72;
+}
+/* Ligne de pêche dans le journal : accent pour la distinguer des autres logs. */
+.fishing-line {
+  border-left-color: #3a8fd6;
+  color: #cfe8ff;
+}
+/* Journal : sous la légende, dans la colonne de la grille.
+   Hauteur FIXE (le log affiche au plus 8 lignes) : sinon la colonne de la
+   grille grandit avec les logs → .dungeon-body s'étire → le dpad (margin-top:
+   auto) descend. overflow-y:auto au cas où une ligne longue wrap. */
+.dungeon-log {
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-dim);
+  height: 120px;
+  overflow-y: auto;
+}
+.dungeon-log-line {
+  border-left: 2px solid var(--border);
+  padding-left: 8px;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   DONJON — Refonte console RPG + système de thèmes par biome
+   La grille est la star (centrale, thémée). Header compact, dpad console,
+   log compact. Chaque biome surcharge les variables --biome-* ci-dessous.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Header console : titre + badge biome d'un côté, méta de l'autre ─────── */
+.dungeon-header {
+  align-items: center;
+  gap: 10px;
+}
+.dungeon-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.dungeon-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  color: var(--biome-accent, var(--accent));
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .5);
+}
+.dungeon-biome-icon { font-size: 20px; line-height: 1; }
+.dungeon-biome-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--biome-accent, var(--accent));
+  background: color-mix(in srgb, var(--biome-accent, var(--accent)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--biome-accent, var(--accent)) 40%, transparent);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.dungeon-meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* ── Dpad console : croix directionnelle rétro ───────────────────────────── */
+.dungeon-dpad {
+  gap: 3px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 7px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .4);
+}
+.dpad-btn {
+  width: 46px;
+  height: 38px;
+  font-size: 15px;
+  border-radius: 9px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .35);
+}
+.dpad-btn:hover:not(:disabled) {
+  background: var(--ui-surface-hover);
+  border-color: var(--biome-accent, var(--accent));
+  color: var(--biome-accent, var(--accent));
+}
+.dpad-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+.dpad-center {
+  width: 46px;
+  height: 38px;
+  border-radius: 9px;
+  background: radial-gradient(circle at 50% 45%, rgba(255,255,255,.06), transparent 70%);
+}
+
+/* ── Log compact : bandeau fin, jamais envahissant ───────────────────────── */
+.dungeon-log {
+  max-width: 460px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.dungeon-log-line {
+  border-left: 2px solid var(--biome-accent, var(--border));
+  padding-left: 8px;
+  line-height: 1.5;
+}
+
+/* ── Boutons d'action du donjon (repos, coffre, pêche, rituel) ───────────── */
+.dungeon-rest-btn {
+  width: 200px;
+  min-height: 42px;
+  border-radius: 10px;
+  font-weight: 600;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.dungeon-rest-btn:hover:not(:disabled) {
+  border-color: var(--biome-accent, var(--accent));
+  color: var(--biome-accent, var(--accent));
+}
+
